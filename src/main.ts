@@ -1,26 +1,19 @@
-import * as THREE from 'three';
+import { Engine } from './core/Engine';
+import { createIslandMesh } from './world/IslandChunk';
 
 const app = document.getElementById('app');
 if (!app) {
   throw new Error('缺少 #app 容器');
 }
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-app.appendChild(renderer.domElement);
+const engine = new Engine(app);
+const island = createIslandMesh();
+engine.scene.add(island);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#bfd8e8');
+// Task 7 接入飞行控制、Task 8 接入开始界面后，这行会被移除
+document.getElementById('start-screen')?.classList.add('hidden');
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.z = 3;
+engine.camera.position.set(0, 110, 190);
+engine.camera.lookAt(0, 10, 0);
 
-const cube = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial());
-scene.add(cube);
-
-renderer.setAnimationLoop(() => {
-  cube.rotation.x += 0.01;
-  cube.rotation.y += 0.01;
-  renderer.render(scene, camera);
-});
+engine.start();
