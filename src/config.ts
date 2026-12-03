@@ -51,12 +51,36 @@ export const cameraConfig = {
   far: 4000,
 };
 
-export const lightingConfig = {
-  background: '#bfd8e8' as ColorRepresentation,
-  sunColor: '#ffffff' as ColorRepresentation,
-  sunIntensity: 1.2,
-  sunDirection: { x: -1, y: 2, z: 1 },
-  hemiSky: '#d7ecff' as ColorRepresentation,
-  hemiGround: '#c8b8a0' as ColorRepresentation,
-  hemiIntensity: 1.3,
+export const renderConfig = {
+  sunDirection: { x: -0.55, y: 0.55, z: 0.35 },
+  sky: {
+    turbidity: 6,
+    rayleigh: 2,
+    mieCoefficient: 0.005,
+    mieDirectionalG: 0.8,
+    scale: 450000,
+  },
+  sunLight: { color: '#fff2e0' as ColorRepresentation, intensity: 2.0 },
+  hemi: {
+    sky: '#bfd8ff' as ColorRepresentation,
+    ground: '#c8b8a0' as ColorRepresentation,
+    intensity: 0.8,
+  },
+  fog: { color: '#cfe3f2' as ColorRepresentation, density: 0.00035 },
+  clouds: {
+    size: 4000,
+    segments: 32,
+    height: -120,
+    color: '#f3ead9' as ColorRepresentation,
+    shadowColor: '#9fb3c8' as ColorRepresentation,
+    fogColor: '#cfe3f2' as ColorRepresentation,
+    edgeStart: 1500,
+    edgeEnd: 2000,
+  },
+  scatter: {
+    maxDistance: 1100,
+    treeRatio: 0.7,
+    minScale: 0.6,
+    maxScale: 1.4,
+  },
 };

@@ -1,20 +1,23 @@
 import {
   ACESFilmicToneMapping,
-  Color,
   DirectionalLight,
   HemisphereLight,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
   Timer,
+  Vector3,
   WebGLRenderer,
 } from 'three';
-import { cameraConfig, lightingConfig } from '../config';
+import { cameraConfig, renderConfig } from '../config';
+import { createFog } from '../render/fog';
+import { createSky } from '../render/sky';
 
 export class Engine {
   readonly renderer: WebGLRenderer;
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
+  readonly sunDirection: Vector3;
 
   private readonly timer = new Timer();
   private readonly updaters: Array<(dt: number) => void> = [];
@@ -33,7 +36,10 @@ export class Engine {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new Scene();
-    this.scene.background = new Color(lightingConfig.background);
+    const { mesh: sky, sunDirection } = createSky();
+    this.scene.add(sky);
+    this.sunDirection = sunDirection;
+    this.scene.fog = createFog();
 
     this.camera = new PerspectiveCamera(
       cameraConfig.fov,
@@ -42,15 +48,17 @@ export class Engine {
       cameraConfig.far,
     );
 
-    const sun = new DirectionalLight(lightingConfig.sunColor, lightingConfig.sunIntensity);
-    const dir = lightingConfig.sunDirection;
-    sun.position.set(dir.x, dir.y, dir.z).normalize().multiplyScalar(500);
+    const sun = new DirectionalLight(
+      renderConfig.sunLight.color,
+      renderConfig.sunLight.intensity,
+    );
+    sun.position.copy(this.sunDirection).multiplyScalar(500);
     this.scene.add(sun);
 
     const hemi = new HemisphereLight(
-      lightingConfig.hemiSky,
-      lightingConfig.hemiGround,
-      lightingConfig.hemiIntensity,
+      renderConfig.hemi.sky,
+      renderConfig.hemi.ground,
+      renderConfig.hemi.intensity,
     );
     this.scene.add(hemi);
 
