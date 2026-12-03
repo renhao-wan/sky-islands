@@ -6,13 +6,13 @@
 
 **Architecture:** 纯函数模块（噪声、高度场、顶点色、物理）与 Three.js 渲染层分离。所有世界生成参数集中在 `config.ts`，网格与碰撞共用 `sampleHeight`。交互层用 PointerLockControls 管视角，速度矢量自管。
 
-**Tech Stack:** Node.js 20.19.4、Vite 8.4.1、TypeScript 7.0.2、three 0.187.0、@types/three 0.187.0、Vitest 5.1.2。
+**Tech Stack:** Node.js 20.19.4、Vite 8.4.1、TypeScript 7.0.2、three 0.187.0、@types/three 0.187.0、Vitest 4.1.12。
 
 **Spec:** `docs/superpowers/specs/2026-12-03-sky-islands-w1-design.md`
 
 ## Global Constraints
 
-- 包版本固定为：`three@^0.187.0`、`@types/three@^0.187.0`、`vite@^8.4.1`、`typescript@^7.0.2`、`vitest@^5.1.2`。
+- 包版本固定为：`three@^0.187.0`、`@types/three@^0.187.0`、`vite@^8.4.1`、`typescript@^7.0.2`、`vitest@^4.1.12`（Vitest 5 要求 Node ≥22.12，本机为 Node 20.19.4）。
 - `vite.config.ts` 的 `base` 必须是 `/sky-islands/`。
 - 不引入任何外部模型、贴图、字体、UI 框架；全部程序化生成。
 - TypeScript 开启 `strict`、`noUnusedLocals`、`noUnusedParameters`、`verbatimModuleSyntax`。
@@ -87,7 +87,7 @@ spec 的 `player/collision.ts` 在计划中实现为 `player/physics.ts`，同�
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "vitest": "^4.1.12"
   }
 }
 ```
