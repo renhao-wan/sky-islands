@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import { buildSkirtGeometry, buildTerrainGeometry, createIslandMesh } from './IslandChunk';
 import { sampleHeight } from './heightfield';
-import { worldConfig } from '../config';
+import { terrainConfig, worldConfig } from '../config';
 
 describe('buildTerrainGeometry', () => {
   it('顶点数与分段数匹配', () => {
@@ -36,6 +36,29 @@ describe('buildTerrainGeometry', () => {
       maxY = Math.max(maxY, pos.getY(i));
     }
     expect(maxY).toBeGreaterThan(worldConfig.amplitude * 0.3);
+  });
+
+  it('最高点顶点色接近雪层', () => {
+    const geo = buildTerrainGeometry();
+    const pos = geo.getAttribute('position');
+    const colors = geo.getAttribute('color');
+
+    let maxIndex = 0;
+    for (let i = 1; i < pos.count; i++) {
+      if (pos.getY(i) > pos.getY(maxIndex)) {
+        maxIndex = i;
+      }
+    }
+
+    const actual = new Color(
+      colors.getX(maxIndex),
+      colors.getY(maxIndex),
+      colors.getZ(maxIndex),
+    );
+    const snow = new Color(terrainConfig.colors.snow);
+    expect(Math.abs(actual.r - snow.r)).toBeLessThan(1e-3);
+    expect(Math.abs(actual.g - snow.g)).toBeLessThan(1e-3);
+    expect(Math.abs(actual.b - snow.b)).toBeLessThan(1e-3);
   });
 });
 

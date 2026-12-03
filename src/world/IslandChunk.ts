@@ -21,7 +21,7 @@ const RING_SCALES = [0.85, 0.6, 0.25];
 const RING_DROPS = [0.5, 1.0, 1.4];
 
 export function buildTerrainGeometry(): BufferGeometry {
-  const { radius, segments, amplitude } = worldConfig;
+  const { radius, segments } = worldConfig;
   const geometry = new PlaneGeometry(radius * 2, radius * 2, segments, segments);
   geometry.rotateX(-Math.PI / 2);
   geometry.deleteAttribute('uv');
@@ -30,13 +30,21 @@ export function buildTerrainGeometry(): BufferGeometry {
   const colors = new Float32Array(position.count * 3);
   const color = new Color();
 
+  let maxY = 0;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const z = position.getZ(i);
     const y = sampleHeight(x, z);
     position.setY(i, y);
+    if (y > maxY) {
+      maxY = y;
+    }
+  }
 
-    colorForHeight(y / amplitude, color);
+  const heightScale = maxY > 0 ? maxY : 1;
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    colorForHeight(y / heightScale, color);
     colors[i * 3] = color.r;
     colors[i * 3 + 1] = color.g;
     colors[i * 3 + 2] = color.b;
