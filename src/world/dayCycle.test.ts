@@ -61,6 +61,8 @@ describe('sampleDayLighting', () => {
     expectColorClose(state.sunColor, new Color(renderConfig.sunLight.color));
     expect(state.sunIntensity).toBeCloseTo(renderConfig.sunLight.intensity, 6);
     expect(state.hemiIntensity).toBeCloseTo(renderConfig.hemi.intensity, 6);
+    expectColorClose(state.hemiSky, new Color(renderConfig.hemi.sky));
+    expectColorClose(state.hemiGround, new Color(renderConfig.hemi.ground));
     expectColorClose(state.fogColor, new Color(renderConfig.fog.color));
     expectColorClose(state.cloudColor, new Color(renderConfig.clouds.color));
     expectColorClose(

@@ -67,4 +67,13 @@ describe('applyLighting', () => {
     applyLighting(state, targets);
     expect(targets.renderer.toneMappingExposure).toBeCloseTo(first + 0.001, 6);
   });
+
+  it('曝光差异超过阈值时正向写回', () => {
+    const { targets } = fakeTargets();
+    const state = createDayLightingState();
+    state.exposure = 0.75;
+    targets.renderer.toneMappingExposure = 1;
+    applyLighting(state, targets);
+    expect(targets.renderer.toneMappingExposure).toBe(0.75);
+  });
 });

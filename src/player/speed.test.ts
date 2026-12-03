@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyCameraRoll, dampFactor, speedFov, targetRoll } from './speed';
 
@@ -49,5 +49,30 @@ describe('applyCameraRoll', () => {
     applyCameraRoll(camera, 0.1, 0.1);
     const expected = new Quaternion().setFromAxisAngle(axis, 0.1);
     expect(camera.quaternion.angleTo(expected)).toBeCloseTo(0, 6);
+  });
+
+  it('相机已有 yaw/pitch 时 roll 绕本地 Z 轴，施加再移除后朝向不变', () => {
+    const camera = {
+      quaternion: new Quaternion().setFromEuler(new Euler(0.3, 0.8, 0, 'YXZ')),
+    };
+    const initialQuaternion = camera.quaternion.clone();
+    const forward = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+
+    applyCameraRoll(camera, 0, 0.2);
+
+    // roll 应绕相机本地 Z 轴，前向保持不变；改成 premultiply（世界 Z 轴）会偏转
+    const rolledForward = new Vector3(0, 0, -1).applyQuaternion(
+      camera.quaternion,
+    );
+    expect(rolledForward.angleTo(forward)).toBeCloseTo(0, 6);
+
+    applyCameraRoll(camera, 0.2, 0);
+
+    // 移除符号写反时四元数回不到初始值
+    expect(camera.quaternion.angleTo(initialQuaternion)).toBeCloseTo(0, 6);
+    const afterForward = new Vector3(0, 0, -1).applyQuaternion(
+      camera.quaternion,
+    );
+    expect(afterForward.angleTo(forward)).toBeCloseTo(0, 6);
   });
 });

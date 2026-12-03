@@ -1,5 +1,5 @@
-import { Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { Vector3, type ShaderMaterial } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { renderConfig } from '../config';
 import { createStars } from './stars';
 
@@ -40,5 +40,15 @@ describe('createStars', () => {
     expect(stars.mesh.position.y).toBe(20);
     expect(stars.mesh.position.z).toBe(30);
     stars.dispose();
+  });
+
+  it('dispose 释放几何与材质', () => {
+    const stars = createStars();
+    const material = stars.mesh.material as ShaderMaterial;
+    const geometryDispose = vi.spyOn(stars.mesh.geometry, 'dispose');
+    const materialDispose = vi.spyOn(material, 'dispose');
+    stars.dispose();
+    expect(geometryDispose).toHaveBeenCalledTimes(1);
+    expect(materialDispose).toHaveBeenCalledTimes(1);
   });
 });
