@@ -1,0 +1,139 @@
+import { Group, Vector3, type Scene } from 'three';
+import { cellsAround, islandSpecForCell } from './cellHash';
+import { createHeightSampler } from './heightfield';
+import {
+  createIslandInstance,
+  disposeIsland,
+  setIslandLod,
+  setIslandOpacity,
+  type IslandInstance,
+} from './IslandChunk';
+import { lodOpacity, selectLod } from './lod';
+import { playerConfig, worldConfig } from '../config';
+
+export function cellKey(cellX: number, cellZ: number): string {
+  return `${cellX},${cellZ}`;
+}
+
+export class World {
+  private readonly root = new Group();
+  private readonly instances = new Map<string, IslandInstance>();
+  private scheduleTimer = 0;
+
+  constructor(scene: Scene) {
+    scene.add(this.root);
+  }
+
+  update(dt: number, playerPosition: Vector3): void {
+    this.scheduleTimer += dt;
+    if (this.scheduleTimer >= worldConfig.scheduleInterval) {
+      this.scheduleTimer = 0;
+      this.reschedule(playerPosition);
+    }
+
+    for (const instance of this.instances.values()) {
+      const distance = Math.hypot(
+        instance.spec.centerX - playerPosition.x,
+        instance.spec.centerZ - playerPosition.z,
+      );
+      const nextLod = selectLod(distance, instance.lod, worldConfig.lodDistances);
+      if (nextLod !== instance.lod) {
+        setIslandLod(instance, nextLod);
+      }
+      setIslandOpacity(
+        instance,
+        lodOpacity(distance, worldConfig.fadeStart, worldConfig.fadeEnd),
+      );
+    }
+  }
+
+  sampleGround(x: number, z: number): { height: number } | null {
+    let best: number | null = null;
+    for (const instance of this.instances.values()) {
+      const dx = x - instance.spec.centerX;
+      const dz = z - instance.spec.centerZ;
+      if (dx * dx + dz * dz > instance.spec.radius * instance.spec.radius) {
+        continue;
+      }
+      const height = instance.sampler(x, z);
+      if (best === null || height > best) {
+        best = height;
+      }
+    }
+    return best === null ? null : { height: best };
+  }
+
+  spawnPoint(): Vector3 {
+    const spec = islandSpecForCell(0, 0);
+    if (!spec) {
+      throw new Error('出生岛不存在');
+    }
+    const sampler = createHeightSampler(spec);
+    return new Vector3(
+      spec.centerX,
+      sampler(spec.centerX, spec.centerZ) + playerConfig.spawnOffsetY,
+      spec.centerZ + spec.radius * 0.8,
+    );
+  }
+
+  spawnLookTarget(): Vector3 {
+    const spec = islandSpecForCell(0, 0);
+    if (!spec) {
+      throw new Error('出生岛不存在');
+    }
+    const sampler = createHeightSampler(spec);
+    return new Vector3(spec.centerX, sampler(spec.centerX, spec.centerZ), spec.centerZ);
+  }
+
+  get activeCount(): number {
+    return this.instances.size;
+  }
+
+  dispose(): void {
+    for (const instance of this.instances.values()) {
+      disposeIsland(instance);
+    }
+    this.instances.clear();
+    this.root.removeFromParent();
+  }
+
+  private reschedule(playerPosition: Vector3): void {
+    const cellX = Math.floor(playerPosition.x / worldConfig.cellSize);
+    const cellZ = Math.floor(playerPosition.z / worldConfig.cellSize);
+    const radiusInCells = Math.ceil(
+      (worldConfig.activateRange + worldConfig.radiusMax) / worldConfig.cellSize,
+    );
+
+    for (const cell of cellsAround(cellX, cellZ, radiusInCells)) {
+      const spec = islandSpecForCell(cell.cellX, cell.cellZ);
+      if (!spec) {
+        continue;
+      }
+      const key = cellKey(cell.cellX, cell.cellZ);
+      if (this.instances.has(key)) {
+        continue;
+      }
+      const distance = Math.hypot(
+        spec.centerX - playerPosition.x,
+        spec.centerZ - playerPosition.z,
+      );
+      if (distance <= worldConfig.activateRange) {
+        const instance = createIslandInstance(spec);
+        instance.mesh.position.set(spec.centerX, 0, spec.centerZ);
+        this.root.add(instance.mesh);
+        this.instances.set(key, instance);
+      }
+    }
+
+    for (const [key, instance] of this.instances) {
+      const distance = Math.hypot(
+        instance.spec.centerX - playerPosition.x,
+        instance.spec.centerZ - playerPosition.z,
+      );
+      if (distance > worldConfig.deactivateRange) {
+        disposeIsland(instance);
+        this.instances.delete(key);
+      }
+    }
+  }
+}
