@@ -2,11 +2,7 @@ import type { ColorRepresentation } from 'three';
 
 export const worldConfig = {
   seed: 20261203,
-  center: { x: 0, z: 0 },
-  radius: 140,
-  amplitude: 45,
   noiseScale: 0.012,
-  segments: 128,
 
   // W2
   amplitudeBase: 45,
@@ -46,7 +42,6 @@ export const playerConfig = {
   verticalAccel: 40,
   damping: 0.98,
   clearance: 2,
-  startOffsetY: 60,
   spawnOffsetY: 100,
 };
 

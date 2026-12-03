@@ -7,7 +7,7 @@ import {
   PlaneGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { islandSpecForCell, type IslandSpec } from './cellHash';
+import type { IslandSpec } from './cellHash';
 import { terrainConfig } from '../config';
 import { createHeightSampler, type HeightSampler } from './heightfield';
 import { colorForHeight } from './terrainColor';
@@ -231,15 +231,4 @@ export function disposeIsland(instance: IslandInstance): void {
   }
   instance.material.dispose();
   instance.mesh.removeFromParent();
-}
-
-// 兼容包装：Task 7 删除
-export function createIslandMesh(): Mesh {
-  const spec = islandSpecForCell(0, 0);
-  if (!spec) {
-    throw new Error('出生岛不存在');
-  }
-  const instance = createIslandInstance(spec);
-  instance.mesh.position.set(spec.centerX, 0, spec.centerZ);
-  return instance.mesh;
 }
