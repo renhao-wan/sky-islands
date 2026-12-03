@@ -44,13 +44,13 @@ export const cameraConfig = {
 };
 
 export const playerConfig = {
-  pushAccel: 60,
-  verticalAccel: 40,
+  pushAccel: 120,
+  verticalAccel: 80,
   damping: 0.98,
   clearance: 2,
   spawnOffsetY: 100,
-  speedFov: { baseFov: cameraConfig.fov, maxFov: 72, speedForMaxFov: 55 },
-  roll: { maxRoll: (8 * Math.PI) / 180, speedForMaxRoll: 18 },
+  speedFov: { baseFov: cameraConfig.fov, maxFov: 74, speedForMaxFov: 110 },
+  roll: { maxRoll: (8 * Math.PI) / 180, speedForMaxRoll: 30 },
 };
 
 export const cloudFloorConfig = {
