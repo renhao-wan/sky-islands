@@ -97,5 +97,9 @@ export const renderConfig = {
     color: '#dfe8ff' as ColorRepresentation,
     twinkleSpeed: 1.5,
   },
-  // stars 与 postprocessing 在后续任务中追加
+  postprocessing: {
+    enabled: true,
+    bloomRadius: 0.6,
+    bloomThreshold: 0.85,
+  },
 };
