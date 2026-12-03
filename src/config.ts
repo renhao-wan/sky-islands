@@ -26,7 +26,7 @@ export const playerConfig = {
   verticalAccel: 40,
   damping: 0.98,
   clearance: 2,
-  startOffsetY: 30,
+  startOffsetY: 60,
 };
 
 export const cameraConfig = {

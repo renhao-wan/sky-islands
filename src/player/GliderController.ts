@@ -27,7 +27,7 @@ export class GliderController {
     this.controls.object.position.set(
       worldConfig.center.x,
       worldConfig.amplitude + playerConfig.startOffsetY,
-      worldConfig.center.z + 80,
+      worldConfig.center.z + 240,
     );
     camera.lookAt(worldConfig.center.x, 0, worldConfig.center.z);
 
