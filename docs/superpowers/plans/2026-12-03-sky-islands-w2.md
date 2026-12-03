@@ -978,7 +978,7 @@ git commit -m "refactor(world): 岛屿几何按规格生成并支持 LOD 缓存"
 **Interfaces:**
 - Consumes: `islandSpecForCell` / `cellsAround`（Task 1）、`createIslandInstance` / `setIslandLod` / `setIslandOpacity` / `disposeIsland`（Task 4）、`selectLod` / `lodOpacity`（Task 3）、`worldConfig`
 - Produces:
-  - `class World { constructor(scene: Scene); update(dt: number, playerPosition: Vector3): void; sampleGround(x: number, z: number): { height: number } | null; spawnPoint(): Vector3; get activeCount(): number; dispose(): void }`
+  - `class World { constructor(scene: Scene); update(dt: number, playerPosition: Vector3): void; sampleGround(x: number, z: number): { height: number } | null; spawnPoint(): Vector3; spawnLookTarget(): Vector3; get activeCount(): number; dispose(): void }`
   - 纯函数 `cellKey(cellX: number, cellZ: number): string`
 
 - [ ] **Step 1: 写失败测试 `src/world/World.test.ts`**
@@ -1118,6 +1118,15 @@ export class World {
     );
   }
 
+  spawnLookTarget(): Vector3 {
+    const spec = islandSpecForCell(0, 0);
+    if (!spec) {
+      throw new Error('出生岛不存在');
+    }
+    const sampler = createHeightSampler(spec);
+    return new Vector3(spec.centerX, sampler(spec.centerX, spec.centerZ), spec.centerZ);
+  }
+
   get activeCount(): number {
     return this.instances.size;
   }
@@ -1213,13 +1222,19 @@ import { integrateVelocity, resolveCollision } from './physics';
 - 构造函数改为：
 
 ```ts
-  constructor(camera: Camera, domElement: HTMLElement, world: World, spawn: Vector3) {
+  constructor(
+    camera: Camera,
+    domElement: HTMLElement,
+    world: World,
+    spawn: Vector3,
+    lookTarget: Vector3,
+  ) {
     this.camera = camera;
     this.world = world;
     this.controls = new PointerLockControls(camera, domElement);
 
     this.controls.object.position.copy(spawn);
-    camera.lookAt(spawn.x, 0, spawn.z);
+    camera.lookAt(lookTarget);
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
@@ -1274,9 +1289,16 @@ if (!app) {
 const engine = new Engine(app);
 const world = new World(engine.scene);
 const spawn = world.spawnPoint();
+const lookTarget = world.spawnLookTarget();
 world.update(0.25, spawn);
 
-const controller = new GliderController(engine.camera, engine.renderer.domElement, world, spawn);
+const controller = new GliderController(
+  engine.camera,
+  engine.renderer.domElement,
+  world,
+  spawn,
+  lookTarget,
+);
 engine.onUpdate((dt) => {
   controller.update(dt);
   world.update(dt, controller.position);
