@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { islandSpecForCell } from './cellHash';
 import {
@@ -10,7 +10,7 @@ import {
 } from './IslandChunk';
 import { createHeightSampler } from './heightfield';
 import { LOD_SEGMENTS } from './lod';
-import { worldConfig } from '../config';
+import { terrainConfig, worldConfig } from '../config';
 
 const spec = islandSpecForCell(0, 0);
 if (!spec) {
@@ -39,14 +39,38 @@ describe('buildIslandGeometry', () => {
     const pos = geo.getAttribute('position');
     // 合并几何中地形顶点排在最前；只检查地形顶点（裙边顶点经过下沉）
     const terrainVertexCount = 17 * 17;
-    for (const i of [0, 10, terrainVertexCount - 1]) {
+    let maxAbsExpected = 0;
+    for (let i = 0; i < terrainVertexCount; i++) {
       const localX = pos.getX(i);
       const localZ = pos.getZ(i);
-      expect(pos.getY(i)).toBeCloseTo(
-        sampler(spec.centerX + localX, spec.centerZ + localZ),
-        5,
-      );
+      const expected = sampler(spec.centerX + localX, spec.centerZ + localZ);
+      maxAbsExpected = Math.max(maxAbsExpected, Math.abs(expected));
+      expect(pos.getY(i)).toBeCloseTo(expected, 5);
     }
+    // 至少一个顶点位于岛内，避免期望值全为 0 导致测试空转
+    expect(maxAbsExpected).toBeGreaterThan(1);
+  });
+
+  it('最高地形顶点使用雪色', () => {
+    const geo = buildIslandGeometry(spec, 16);
+    const pos = geo.getAttribute('position');
+    const colors = geo.getAttribute('color');
+    // 只在地形顶点范围内寻找最高点
+    const terrainVertexCount = 17 * 17;
+    let maxIndex = 0;
+    for (let i = 1; i < terrainVertexCount; i++) {
+      if (pos.getY(i) > pos.getY(maxIndex)) maxIndex = i;
+    }
+
+    const actual = new Color(
+      colors.getX(maxIndex),
+      colors.getY(maxIndex),
+      colors.getZ(maxIndex),
+    );
+    const snow = new Color(terrainConfig.colors.snow);
+    expect(Math.abs(actual.r - snow.r)).toBeLessThan(1e-3);
+    expect(Math.abs(actual.g - snow.g)).toBeLessThan(1e-3);
+    expect(Math.abs(actual.b - snow.b)).toBeLessThan(1e-3);
   });
 
   it('所有裙边三角形朝下，横向面朝外', () => {
