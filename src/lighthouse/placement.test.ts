@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { lighthouseConfig } from '../config';
+import { islandSpecForCell } from '../world/cellHash';
+import { mulberry32 } from '../world/noise';
+import {
+  collectCandidates,
+  pickFromCandidates,
+  pickLighthouseSites,
+  type Candidate,
+} from './placement';
+
+function sectorOf(angle: number): number {
+  return Math.floor(((angle + Math.PI) / (2 * Math.PI)) * 6) % 6;
+}
+
+describe('collectCandidates', () => {
+  it('只返回有岛且距离在范围内的 cell', () => {
+    const candidates = collectCandidates(lighthouseConfig.scanRadiusInCells);
+    expect(candidates.length).toBeGreaterThan(0);
+    for (const candidate of candidates) {
+      expect(islandSpecForCell(candidate.cellX, candidate.cellZ)).not.toBeNull();
+      expect(candidate.distance).toBeGreaterThanOrEqual(lighthouseConfig.minDistance);
+      expect(candidate.distance).toBeLessThanOrEqual(lighthouseConfig.maxDistance);
+    }
+  });
+
+  it('候选 cell 唯一', () => {
+    const candidates = collectCandidates(lighthouseConfig.fallbackScanRadiusInCells);
+    const keys = new Set(candidates.map((c) => `${c.cellX},${c.cellZ}`));
+    expect(keys.size).toBe(candidates.length);
+  });
+});
+
+describe('pickFromCandidates', () => {
+  it('目标数超过候选数时返回全部候选', () => {
+    const candidates: Candidate[] = [
+      { cellX: 1, cellZ: 0, angle: 0, distance: 500 },
+      { cellX: 0, cellZ: 1, angle: Math.PI / 2, distance: 600 },
+    ];
+    const picked = pickFromCandidates(candidates, mulberry32(1), 5);
+    expect(picked).toHaveLength(2);
+  });
+
+  it('优先覆盖不同方向扇区', () => {
+    const candidates: Candidate[] = [];
+    for (let i = 0; i < 6; i++) {
+      const angle = -Math.PI + (i + 0.5) * (Math.PI / 3);
+      candidates.push({ cellX: i, cellZ: 0, angle, distance: 600 });
+    }
+    const picked = pickFromCandidates(candidates, mulberry32(7), 5);
+    expect(new Set(picked.map((c) => sectorOf(c.angle))).size).toBe(5);
+  });
+});
+
+describe('pickLighthouseSites', () => {
+  it('同一种子结果完全一致', () => {
+    expect(pickLighthouseSites(20261204)).toEqual(pickLighthouseSites(20261204));
+  });
+
+  it('数量在 5–7 之间', () => {
+    const sites = pickLighthouseSites(20261204);
+    expect(sites.length).toBeGreaterThanOrEqual(lighthouseConfig.countMin);
+    expect(sites.length).toBeLessThanOrEqual(lighthouseConfig.countMax);
+  });
+
+  it('每座灯塔都落在有岛 cell 且距离合规', () => {
+    const sites = pickLighthouseSites(20261204);
+    for (const site of sites) {
+      expect(islandSpecForCell(site.cellX, site.cellZ)).not.toBeNull();
+      const distance = Math.hypot(site.position.x, site.position.z);
+      expect(distance).toBeGreaterThanOrEqual(lighthouseConfig.minDistance);
+      expect(distance).toBeLessThanOrEqual(lighthouseConfig.maxDistance);
+    }
+  });
+
+  it('至少覆盖 3 个方向扇区', () => {
+    const sites = pickLighthouseSites(20261204);
+    const sectors = new Set(
+      sites.map((s) => sectorOf(Math.atan2(s.position.z, s.position.x))),
+    );
+    expect(sectors.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('cell 不重复', () => {
+    const sites = pickLighthouseSites(20261204);
+    const keys = new Set(sites.map((s) => `${s.cellX},${s.cellZ}`));
+    expect(keys.size).toBe(sites.length);
+  });
+});
