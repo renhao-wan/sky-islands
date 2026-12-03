@@ -100,6 +100,8 @@ const fragmentShader = `
 export function createSeaOfClouds(): {
   mesh: Mesh;
   update(time: number, cameraX: number, cameraZ: number): void;
+  setPalette(color: Color, shadowColor: Color, fogColor: Color): void;
+  setSunDirection(direction: Vector3): void;
   dispose(): void;
 } {
   const cfg = renderConfig.clouds;
@@ -142,6 +144,14 @@ export function createSeaOfClouds(): {
       material.uniforms.uCameraXZ.value.set(cameraX, cameraZ);
       mesh.position.x = cameraX;
       mesh.position.z = cameraZ;
+    },
+    setPalette(color: Color, shadowColor: Color, fogColor: Color): void {
+      material.uniforms.uCloudColor.value.copy(color);
+      material.uniforms.uShadowColor.value.copy(shadowColor);
+      material.uniforms.uFogColor.value.copy(fogColor);
+    },
+    setSunDirection(direction: Vector3): void {
+      material.uniforms.uSunDirection.value.copy(direction);
     },
     dispose(): void {
       geometry.dispose();

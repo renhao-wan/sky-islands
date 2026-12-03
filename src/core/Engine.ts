@@ -8,11 +8,19 @@ import {
   Timer,
   Vector3,
   WebGLRenderer,
+  type FogExp2,
 } from 'three';
+import type { Sky } from 'three/addons/objects/Sky.js';
 import { cameraConfig, renderConfig } from '../config';
 import { createFog } from '../render/fog';
+import { applyLighting, type SkyUniformsLike } from '../render/lighting';
 import { createSeaOfClouds } from '../render/seaOfClouds';
 import { createSky } from '../render/sky';
+import {
+  createDayCycle,
+  createDayLightingState,
+  sampleDayLighting,
+} from '../world/dayCycle';
 
 export class Engine {
   readonly renderer: WebGLRenderer;
@@ -23,6 +31,17 @@ export class Engine {
   private readonly timer = new Timer();
   private readonly clouds = createSeaOfClouds();
   private readonly updaters: Array<(dt: number) => void> = [];
+  private readonly sky: Sky;
+  private readonly sun: DirectionalLight;
+  private readonly hemi: HemisphereLight;
+  private readonly dayCycle = createDayCycle(
+    renderConfig.dayCycle.cycleSeconds,
+    renderConfig.dayCycle.startTime,
+  );
+  private readonly lightingState = createDayLightingState();
+  // 星空与后处理在后续任务实现，这里先占位。
+  private readonly starsStub = { setOpacity: (): void => {} };
+  private readonly bloomStub = { setBloomStrength: (): void => {} };
   private readonly onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
@@ -39,7 +58,8 @@ export class Engine {
 
     this.scene = new Scene();
     const { mesh: sky, sunDirection } = createSky();
-    this.scene.add(sky);
+    this.sky = sky;
+    this.scene.add(this.sky);
     this.scene.add(this.clouds.mesh);
     this.sunDirection = sunDirection;
     this.scene.fog = createFog();
@@ -51,19 +71,19 @@ export class Engine {
       cameraConfig.far,
     );
 
-    const sun = new DirectionalLight(
+    this.sun = new DirectionalLight(
       renderConfig.sunLight.color,
       renderConfig.sunLight.intensity,
     );
-    sun.position.copy(this.sunDirection).multiplyScalar(500);
-    this.scene.add(sun);
+    this.sun.position.copy(this.sunDirection).multiplyScalar(500);
+    this.scene.add(this.sun);
 
-    const hemi = new HemisphereLight(
+    this.hemi = new HemisphereLight(
       renderConfig.hemi.sky,
       renderConfig.hemi.ground,
       renderConfig.hemi.intensity,
     );
-    this.scene.add(hemi);
+    this.scene.add(this.hemi);
 
     window.addEventListener('resize', this.onResize);
   }
@@ -80,6 +100,22 @@ export class Engine {
       for (const fn of this.updaters) {
         fn(dt);
       }
+      this.dayCycle.update(dt);
+      sampleDayLighting(
+        this.dayCycle.time,
+        renderConfig.dayCycle.maxElevationDeg,
+        this.lightingState,
+      );
+      applyLighting(this.lightingState, {
+        skyUniforms: this.sky.material.uniforms as unknown as SkyUniformsLike,
+        sun: this.sun,
+        hemi: this.hemi,
+        fog: this.scene.fog as FogExp2,
+        clouds: this.clouds,
+        stars: this.starsStub,
+        postprocessing: this.bloomStub,
+        renderer: this.renderer,
+      });
       this.clouds.update(this.timer.getElapsed(), this.camera.position.x, this.camera.position.z);
       this.renderer.render(this.scene, this.camera);
     });
