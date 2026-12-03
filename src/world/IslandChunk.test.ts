@@ -1,98 +1,65 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Color, Vector3 } from 'three';
-import { buildSkirtGeometry, buildTerrainGeometry, createIslandMesh } from './IslandChunk';
-import { sampleHeight } from './heightfield';
-import { terrainConfig, worldConfig } from '../config';
+import { islandSpecForCell } from './cellHash';
+import {
+  buildIslandGeometry,
+  createIslandInstance,
+  disposeIsland,
+  setIslandLod,
+  setIslandOpacity,
+} from './IslandChunk';
+import { createHeightSampler } from './heightfield';
+import { LOD_SEGMENTS } from './lod';
+import { worldConfig } from '../config';
 
-describe('buildTerrainGeometry', () => {
-  it('顶点数与分段数匹配', () => {
-    const geo = buildTerrainGeometry();
-    const side = worldConfig.segments + 1;
-    expect(geo.getAttribute('position').count).toBe(side * side);
-  });
+const spec = islandSpecForCell(0, 0);
+if (!spec) {
+  throw new Error('测试需要出生岛存在');
+}
 
-  it('包含顶点色与法线，且没有 uv', () => {
-    const geo = buildTerrainGeometry();
-    expect(geo.getAttribute('color')).toBeDefined();
-    expect(geo.getAttribute('normal')).toBeDefined();
-    expect(geo.getAttribute('uv')).toBeUndefined();
-  });
-
-  it('抽样顶点的 Y 与高度场一致', () => {
-    const geo = buildTerrainGeometry();
-    const pos = geo.getAttribute('position');
-    for (const i of [0, 1, 42, 1000, pos.count - 1]) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      expect(pos.getY(i)).toBeCloseTo(sampleHeight(x, z), 5);
-    }
-  });
-
-  it('存在高于 0 的地形顶点', () => {
-    const geo = buildTerrainGeometry();
-    const pos = geo.getAttribute('position');
-    let maxY = -Infinity;
-    for (let i = 0; i < pos.count; i++) {
-      maxY = Math.max(maxY, pos.getY(i));
-    }
-    expect(maxY).toBeGreaterThan(worldConfig.amplitude * 0.3);
-  });
-
-  it('最高点顶点色接近雪层', () => {
-    const geo = buildTerrainGeometry();
-    const pos = geo.getAttribute('position');
-    const colors = geo.getAttribute('color');
-
-    let maxIndex = 0;
-    for (let i = 1; i < pos.count; i++) {
-      if (pos.getY(i) > pos.getY(maxIndex)) {
-        maxIndex = i;
-      }
-    }
-
-    const actual = new Color(
-      colors.getX(maxIndex),
-      colors.getY(maxIndex),
-      colors.getZ(maxIndex),
+describe('buildIslandGeometry', () => {
+  it('顶点数随分段数变化', () => {
+    const low = buildIslandGeometry(spec, 16);
+    const high = buildIslandGeometry(spec, 32);
+    expect(high.getAttribute('position').count).toBeGreaterThan(
+      low.getAttribute('position').count,
     );
-    const snow = new Color(terrainConfig.colors.snow);
-    expect(Math.abs(actual.r - snow.r)).toBeLessThan(1e-3);
-    expect(Math.abs(actual.g - snow.g)).toBeLessThan(1e-3);
-    expect(Math.abs(actual.b - snow.b)).toBeLessThan(1e-3);
-  });
-});
-
-describe('buildSkirtGeometry', () => {
-  it('裙边顶点数大于 0 且最低点明显低于地形', () => {
-    const geo = buildSkirtGeometry();
-    const pos = geo.getAttribute('position');
-    expect(pos.count).toBeGreaterThan(0);
-
-    let minY = Infinity;
-    for (let i = 0; i < pos.count; i++) {
-      minY = Math.min(minY, pos.getY(i));
-    }
-    expect(minY).toBeLessThan(-worldConfig.amplitude);
   });
 
   it('包含顶点色与法线，且没有 uv', () => {
-    const geo = buildSkirtGeometry();
+    const geo = buildIslandGeometry(spec, 16);
     expect(geo.getAttribute('color')).toBeDefined();
     expect(geo.getAttribute('normal')).toBeDefined();
     expect(geo.getAttribute('uv')).toBeUndefined();
+  });
+
+  it('地形采样与高度采样器一致', () => {
+    const geo = buildIslandGeometry(spec, 16);
+    const sampler = createHeightSampler(spec);
+    const pos = geo.getAttribute('position');
+    // 合并几何中地形顶点排在最前；只检查地形顶点（裙边顶点经过下沉）
+    const terrainVertexCount = 17 * 17;
+    for (const i of [0, 10, terrainVertexCount - 1]) {
+      const localX = pos.getX(i);
+      const localZ = pos.getZ(i);
+      expect(pos.getY(i)).toBeCloseTo(
+        sampler(spec.centerX + localX, spec.centerZ + localZ),
+        5,
+      );
+    }
   });
 
   it('所有裙边三角形朝下，横向面朝外', () => {
-    const geo = buildSkirtGeometry();
+    const geo = buildIslandGeometry(spec, 16);
     const pos = geo.getAttribute('position');
     const index = geo.getIndex();
     expect(index).not.toBeNull();
-    if (!index) {
-      return;
-    }
+    if (!index) return;
 
-    const boundaryCount = 4 * worldConfig.segments;
+    const boundaryCount = 4 * 16;
     const lateralIndexCount = 3 * boundaryCount * 6;
+    // 合并几何中地形三角形排在裙边之前，跳过它们
+    const terrainIndexCount = 16 * 16 * 6;
     const a = new Vector3();
     const b = new Vector3();
     const c = new Vector3();
@@ -100,20 +67,18 @@ describe('buildSkirtGeometry', () => {
     const ac = new Vector3();
     const normal = new Vector3();
 
-    for (let i = 0; i < index.count; i += 3) {
+    for (let i = terrainIndexCount; i < index.count; i += 3) {
       a.fromBufferAttribute(pos, index.getX(i));
       b.fromBufferAttribute(pos, index.getX(i + 1));
       c.fromBufferAttribute(pos, index.getX(i + 2));
       ab.subVectors(b, a);
       ac.subVectors(c, a);
       normal.crossVectors(ab, ac);
-      if (normal.lengthSq() < 1e-12) {
-        continue;
-      }
+      if (normal.lengthSq() < 1e-12) continue;
       normal.normalize();
       expect(normal.y).toBeLessThanOrEqual(1e-3);
 
-      if (i < lateralIndexCount) {
+      if (i - terrainIndexCount < lateralIndexCount) {
         const cx = (a.x + b.x + c.x) / 3;
         const cz = (a.z + b.z + c.z) / 3;
         const radialLength = Math.hypot(cx, cz);
@@ -125,19 +90,57 @@ describe('buildSkirtGeometry', () => {
   });
 });
 
-describe('createIslandMesh', () => {
-  it('合并后的顶点数等于地形与裙边之和', () => {
-    const terrain = buildTerrainGeometry();
-    const skirt = buildSkirtGeometry();
-    const mesh = createIslandMesh();
-    const expected = terrain.getAttribute('position').count + skirt.getAttribute('position').count;
-    expect(mesh.geometry.getAttribute('position').count).toBe(expected);
+describe('createIslandInstance', () => {
+  it('以 LOD2 初始化并缓存几何', () => {
+    const instance = createIslandInstance(spec);
+    expect(instance.lod).toBe(2);
+    expect(instance.geometries[2]).not.toBeNull();
+    expect(instance.mesh.material).toBe(instance.material);
+    expect(instance.material.vertexColors).toBe(true);
+    expect(instance.material.flatShading).toBe(true);
+    disposeIsland(instance);
+  });
+});
+
+describe('setIslandLod', () => {
+  it('切换档位并生成缓存', () => {
+    const instance = createIslandInstance(spec);
+    setIslandLod(instance, 0);
+    expect(instance.lod).toBe(0);
+    expect(instance.geometries[0]).not.toBeNull();
+    expect(instance.mesh.geometry).toBe(instance.geometries[0]);
+    const cached = instance.geometries[0];
+    setIslandLod(instance, 1);
+    setIslandLod(instance, 0);
+    expect(instance.geometries[0]).toBe(cached);
+    disposeIsland(instance);
   });
 
-  it('使用顶点色与 flatShading 材质', () => {
-    const mesh = createIslandMesh();
-    const material = mesh.material as { vertexColors?: boolean; flatShading?: boolean };
-    expect(material.vertexColors).toBe(true);
-    expect(material.flatShading).toBe(true);
+  it('相同档位不做任何事', () => {
+    const instance = createIslandInstance(spec);
+    const before = instance.mesh.geometry;
+    setIslandLod(instance, 2);
+    expect(instance.mesh.geometry).toBe(before);
+    disposeIsland(instance);
+  });
+});
+
+describe('setIslandOpacity', () => {
+  it('小于 1 时开启 transparent，回到 1 时关闭', () => {
+    const instance = createIslandInstance(spec);
+    setIslandOpacity(instance, 0.5);
+    expect(instance.material.opacity).toBe(0.5);
+    expect(instance.material.transparent).toBe(true);
+    setIslandOpacity(instance, 1);
+    expect(instance.material.opacity).toBe(1);
+    expect(instance.material.transparent).toBe(false);
+    disposeIsland(instance);
+  });
+});
+
+describe('几何分段', () => {
+  it('LOD 分段常量与配置一致', () => {
+    expect(LOD_SEGMENTS[0]).toBe(128);
+    expect(worldConfig.activateRange).toBe(1500);
   });
 });

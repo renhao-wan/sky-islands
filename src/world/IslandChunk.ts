@@ -7,9 +7,20 @@ import {
   PlaneGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { terrainConfig, worldConfig } from '../config';
-import { sampleHeight } from './heightfield';
+import { islandSpecForCell, type IslandSpec } from './cellHash';
+import { terrainConfig } from '../config';
+import { createHeightSampler, type HeightSampler } from './heightfield';
 import { colorForHeight } from './terrainColor';
+import { LOD_SEGMENTS, type LodLevel } from './lod';
+
+export interface IslandInstance {
+  spec: IslandSpec;
+  sampler: HeightSampler;
+  mesh: Mesh;
+  material: MeshStandardMaterial;
+  lod: LodLevel;
+  geometries: Array<BufferGeometry | null>;
+}
 
 interface RingPoint {
   x: number;
@@ -20,31 +31,44 @@ interface RingPoint {
 const RING_SCALES = [0.85, 0.6, 0.25];
 const RING_DROPS = [0.5, 1.0, 1.4];
 
-export function buildTerrainGeometry(): BufferGeometry {
-  const { radius, segments } = worldConfig;
-  const geometry = new PlaneGeometry(radius * 2, radius * 2, segments, segments);
+export function buildIslandGeometry(spec: IslandSpec, segments: number): BufferGeometry {
+  const sampler = createHeightSampler(spec);
+  const terrain = buildTerrainGeometry(spec, segments, sampler);
+  const skirt = buildSkirtGeometry(spec, segments, sampler);
+  const merged = mergeGeometries([terrain, skirt]);
+  if (!merged) {
+    throw new Error('岛屿几何合并失败');
+  }
+  return merged;
+}
+
+function buildTerrainGeometry(
+  spec: IslandSpec,
+  segments: number,
+  sampler: HeightSampler,
+): BufferGeometry {
+  const geometry = new PlaneGeometry(spec.radius * 2, spec.radius * 2, segments, segments);
   geometry.rotateX(-Math.PI / 2);
   geometry.deleteAttribute('uv');
 
   const position = geometry.getAttribute('position');
-  const colors = new Float32Array(position.count * 3);
-  const color = new Color();
-
+  const heights = new Float32Array(position.count);
   let maxY = 0;
+
   for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i);
-    const z = position.getZ(i);
-    const y = sampleHeight(x, z);
+    const worldX = spec.centerX + position.getX(i);
+    const worldZ = spec.centerZ + position.getZ(i);
+    const y = sampler(worldX, worldZ);
     position.setY(i, y);
-    if (y > maxY) {
-      maxY = y;
-    }
+    heights[i] = y;
+    if (y > maxY) maxY = y;
   }
 
   const heightScale = maxY > 0 ? maxY : 1;
+  const colors = new Float32Array(position.count * 3);
+  const color = new Color();
   for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    colorForHeight(y / heightScale, color);
+    colorForHeight(heights[i] / heightScale, color);
     colors[i * 3] = color.r;
     colors[i * 3 + 1] = color.g;
     colors[i * 3 + 2] = color.b;
@@ -56,52 +80,57 @@ export function buildTerrainGeometry(): BufferGeometry {
   return geometry;
 }
 
-function buildBoundaryRing(): RingPoint[] {
-  const { radius, segments } = worldConfig;
-  const step = (radius * 2) / segments;
-  const min = -radius;
-  const max = radius;
+function buildBoundaryRing(
+  spec: IslandSpec,
+  segments: number,
+  sampler: HeightSampler,
+): RingPoint[] {
+  const step = (spec.radius * 2) / segments;
+  const min = -spec.radius;
+  const max = spec.radius;
   const ring: RingPoint[] = [];
 
+  const push = (x: number, z: number): void => {
+    ring.push({ x, z, y: sampler(spec.centerX + x, spec.centerZ + z) });
+  };
+
   for (let i = 0; i <= segments; i++) {
-    const x = min + i * step;
-    ring.push({ x, z: min, y: sampleHeight(x, min) });
+    push(min + i * step, min);
   }
   for (let i = 1; i <= segments; i++) {
-    const z = min + i * step;
-    ring.push({ x: max, z, y: sampleHeight(max, z) });
+    push(max, min + i * step);
   }
   for (let i = 1; i <= segments; i++) {
-    const x = max - i * step;
-    ring.push({ x, z: max, y: sampleHeight(x, max) });
+    push(max - i * step, max);
   }
   for (let i = 1; i < segments; i++) {
-    const z = max - i * step;
-    ring.push({ x: min, z, y: sampleHeight(min, z) });
+    push(min, max - i * step);
   }
-
   return ring;
 }
 
-export function buildSkirtGeometry(): BufferGeometry {
-  const { amplitude, center } = worldConfig;
-  const boundary = buildBoundaryRing();
+function buildSkirtGeometry(
+  spec: IslandSpec,
+  segments: number,
+  sampler: HeightSampler,
+): BufferGeometry {
+  const boundary = buildBoundaryRing(spec, segments, sampler);
 
   const rings: RingPoint[][] = [boundary];
   for (let r = 0; r < RING_SCALES.length; r++) {
     const scale = RING_SCALES[r];
-    const drop = RING_DROPS[r] * amplitude;
+    const drop = RING_DROPS[r] * spec.amplitude;
     rings.push(
       boundary.map((p) => ({
-        x: center.x + (p.x - center.x) * scale,
-        z: center.z + (p.z - center.z) * scale,
+        x: p.x * scale,
+        z: p.z * scale,
         y: p.y - drop,
       })),
     );
   }
 
   const topAverage = boundary.reduce((sum, p) => sum + p.y, 0) / boundary.length;
-  const bottomY = topAverage - amplitude * 1.6;
+  const bottomY = topAverage - spec.amplitude * 1.6;
 
   const positions: number[] = [];
   const colors: number[] = [];
@@ -112,28 +141,25 @@ export function buildSkirtGeometry(): BufferGeometry {
   const writeVertex = (p: RingPoint): number => {
     const index = positions.length / 3;
     positions.push(p.x, p.y, p.z);
-    const t = Math.min(1, Math.max(0, (topAverage - p.y) / (amplitude * 1.6)));
+    const t = Math.min(1, Math.max(0, (topAverage - p.y) / (spec.amplitude * 1.6)));
     color.copy(rock).lerp(deep, t);
     colors.push(color.r, color.g, color.b);
     return index;
   };
 
   const ringIndices: number[][] = rings.map((ring) => ring.map(writeVertex));
-  const bottomIndex = writeVertex({ x: center.x, z: center.z, y: bottomY });
+  const bottomIndex = writeVertex({ x: 0, z: 0, y: bottomY });
 
   const indices: number[] = [];
-  const connect = (upper: number[], lower: number[], closed: boolean): void => {
+  for (let r = 0; r < ringIndices.length - 1; r++) {
+    const upper = ringIndices[r];
+    const lower = ringIndices[r + 1];
     const count = upper.length;
-    const limit = closed ? count : count - 1;
-    for (let i = 0; i < limit; i++) {
+    for (let i = 0; i < count; i++) {
       const next = (i + 1) % count;
       indices.push(upper[i], lower[next], lower[i]);
       indices.push(upper[i], upper[next], lower[next]);
     }
-  };
-
-  for (let r = 0; r < ringIndices.length - 1; r++) {
-    connect(ringIndices[r], ringIndices[r + 1], true);
   }
 
   const lastRing = ringIndices[ringIndices.length - 1];
@@ -150,14 +176,8 @@ export function buildSkirtGeometry(): BufferGeometry {
   return geometry;
 }
 
-export function createIslandMesh(): Mesh {
-  const terrain = buildTerrainGeometry();
-  const skirt = buildSkirtGeometry();
-  const merged = mergeGeometries([terrain, skirt]);
-  if (!merged) {
-    throw new Error('岛屿几何合并失败');
-  }
-
+export function createIslandInstance(spec: IslandSpec): IslandInstance {
+  const sampler = createHeightSampler(spec);
   const material = new MeshStandardMaterial({
     vertexColors: true,
     flatShading: true,
@@ -165,5 +185,61 @@ export function createIslandMesh(): Mesh {
     metalness: 0,
   });
 
-  return new Mesh(merged, material);
+  const initialLod: LodLevel = 2;
+  const geometry = buildIslandGeometry(spec, LOD_SEGMENTS[initialLod]);
+  const mesh = new Mesh(geometry, material);
+
+  return {
+    spec,
+    sampler,
+    mesh,
+    material,
+    lod: initialLod,
+    geometries: [null, null, geometry],
+  };
+}
+
+export function setIslandLod(instance: IslandInstance, lod: LodLevel): void {
+  if (instance.lod === lod) {
+    return;
+  }
+  let geometry = instance.geometries[lod];
+  if (!geometry) {
+    geometry = buildIslandGeometry(instance.spec, LOD_SEGMENTS[lod]);
+    instance.geometries[lod] = geometry;
+  }
+  instance.mesh.geometry = geometry;
+  instance.lod = lod;
+}
+
+export function setIslandOpacity(instance: IslandInstance, opacity: number): void {
+  const material = instance.material;
+  if (material.opacity === opacity) {
+    return;
+  }
+  material.opacity = opacity;
+  const transparent = opacity < 1;
+  if (material.transparent !== transparent) {
+    material.transparent = transparent;
+    material.needsUpdate = true;
+  }
+}
+
+export function disposeIsland(instance: IslandInstance): void {
+  for (const geometry of instance.geometries) {
+    geometry?.dispose();
+  }
+  instance.material.dispose();
+  instance.mesh.removeFromParent();
+}
+
+// 兼容包装：Task 7 删除
+export function createIslandMesh(): Mesh {
+  const spec = islandSpecForCell(0, 0);
+  if (!spec) {
+    throw new Error('出生岛不存在');
+  }
+  const instance = createIslandInstance(spec);
+  instance.mesh.position.set(spec.centerX, 0, spec.centerZ);
+  return instance.mesh;
 }
