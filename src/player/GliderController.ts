@@ -16,7 +16,7 @@ export class GliderController {
   private readonly right = new Vector3();
   private readonly move = new Vector3();
   private appliedRoll = 0;
-  private currentFov = playerConfig.speedFov.baseFov;
+  private currentFov: number;
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.keys.add(event.code);
   };
@@ -32,6 +32,7 @@ export class GliderController {
     lookTarget: Vector3,
   ) {
     this.camera = camera;
+    this.currentFov = camera.fov;
     this.world = world;
     this.controls = new PointerLockControls(camera, domElement);
 
@@ -56,6 +57,14 @@ export class GliderController {
 
   update(dt: number): void {
     if (!this.controls.isLocked) {
+      if (this.appliedRoll !== 0) {
+        this.appliedRoll = applyCameraRoll(this.camera, this.appliedRoll, 0);
+      }
+      if (Math.abs(this.camera.fov - playerConfig.speedFov.baseFov) > 0.01) {
+        this.currentFov = playerConfig.speedFov.baseFov;
+        this.camera.fov = playerConfig.speedFov.baseFov;
+        this.camera.updateProjectionMatrix();
+      }
       return;
     }
 
