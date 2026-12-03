@@ -51,8 +51,11 @@ describe('几何工厂', () => {
     }
   });
 
-  it('岩石几何合并为 indexed', () => {
-    expect(createRockGeometry().getIndex()).not.toBeNull();
+  it('岩石几何合并为 indexed 且唯一顶点数为 12', () => {
+    const rock = createRockGeometry();
+    expect(rock.getAttribute('position').count).toBe(12);
+    expect(rock.getIndex()?.count).toBe(60);
+    rock.dispose();
   });
 });
 
@@ -78,11 +81,14 @@ describe('createScatterForIsland', () => {
     scene.add(first.group);
     scene.add(second.group);
 
+    const firstMesh = first.group.children[0] as InstancedMesh;
+    const secondMesh = second.group.children[0] as InstancedMesh;
+
     first.dispose();
 
     expect(second.group.parent).toBe(scene);
     expect(second.group.children.length).toBeGreaterThan(0);
-    const mesh = second.group.children[0] as InstancedMesh;
-    expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(0);
+    expect(secondMesh.geometry).toBe(firstMesh.geometry);
+    expect(secondMesh.geometry.getAttribute('position').count).toBeGreaterThan(0);
   });
 });

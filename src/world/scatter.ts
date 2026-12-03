@@ -95,6 +95,8 @@ export function createTreeGeometry(): BufferGeometry {
 
 export function createRockGeometry(): BufferGeometry {
   const base = new IcosahedronGeometry(1.2, 0);
+  base.deleteAttribute('normal');
+  base.deleteAttribute('uv');
   const geometry = mergeVertices(base);
   base.dispose();
   const position = geometry.getAttribute('position');
