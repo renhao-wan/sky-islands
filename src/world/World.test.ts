@@ -105,7 +105,7 @@ describe('World', () => {
   it('shouldScatter 只在细网格上挂载树石', () => {
     expect(shouldScatter(1100, 1)).toBe(true);
     expect(shouldScatter(1101, 1)).toBe(false);
-    // 990–1100 仍处于 LOD2（迟滞区），粗网格上不挂树石
+    // 刚从远处返回 990–1100 时 LOD 可能仍是 2，粗网格上不挂树石
     expect(shouldScatter(1050, 2)).toBe(false);
     expect(shouldScatter(990, 1)).toBe(true);
   });

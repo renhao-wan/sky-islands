@@ -59,8 +59,8 @@ export const renderConfig = {
     mieCoefficient: 0.005,
     mieDirectionalG: 0.8,
     scale: 450000,
-    // three 0.187 的 Sky 内建一层 fbm 云与太阳盘，显式 pin 住避免升级后画面静默变化
-    cloudCoverage: 0,
+    // three 0.187 的 Sky 内建一层 fbm 云与太阳盘；显式 pin 住默认值，避免升级后画面静默变化
+    cloudCoverage: 0.4,
     showSunDisc: 1,
   },
   sunLight: { color: '#fff2e0' as ColorRepresentation, intensity: 2.0 },
