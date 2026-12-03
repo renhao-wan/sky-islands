@@ -17,7 +17,7 @@ export const terrainConfig = {
     grass: '#8fbc5a' as ColorRepresentation,
     rock: '#8a7f72' as ColorRepresentation,
     snow: '#f5f7fa' as ColorRepresentation,
-    skirtDeep: '#4a3f35' as ColorRepresentation,
+    skirtDeep: '#7a6a56' as ColorRepresentation,
   },
 };
 
@@ -42,5 +42,5 @@ export const lightingConfig = {
   sunDirection: { x: -1, y: 2, z: 1 },
   hemiSky: '#d7ecff' as ColorRepresentation,
   hemiGround: '#8a7a63' as ColorRepresentation,
-  hemiIntensity: 1.0,
+  hemiIntensity: 1.3,
 };
