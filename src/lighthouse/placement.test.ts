@@ -32,10 +32,27 @@ describe('collectCandidates', () => {
 });
 
 describe('pickFromCandidates', () => {
+  const makeCandidate = (
+    cellX: number,
+    cellZ: number,
+    angle: number,
+    distance: number,
+  ): Candidate => ({
+    cellX,
+    cellZ,
+    angle,
+    distance,
+    position: {
+      x: Math.cos(angle) * distance,
+      y: 0,
+      z: Math.sin(angle) * distance,
+    },
+  });
+
   it('目标数超过候选数时返回全部候选', () => {
     const candidates: Candidate[] = [
-      { cellX: 1, cellZ: 0, angle: 0, distance: 500 },
-      { cellX: 0, cellZ: 1, angle: Math.PI / 2, distance: 600 },
+      makeCandidate(1, 0, 0, 500),
+      makeCandidate(0, 1, Math.PI / 2, 600),
     ];
     const picked = pickFromCandidates(candidates, mulberry32(1), 5);
     expect(picked).toHaveLength(2);
@@ -45,7 +62,7 @@ describe('pickFromCandidates', () => {
     const candidates: Candidate[] = [];
     for (let i = 0; i < 6; i++) {
       const angle = -Math.PI + (i + 0.5) * (Math.PI / 3);
-      candidates.push({ cellX: i, cellZ: 0, angle, distance: 600 });
+      candidates.push(makeCandidate(i, 0, angle, 600));
     }
     const picked = pickFromCandidates(candidates, mulberry32(7), 5);
     expect(new Set(picked.map((c) => sectorOf(c.angle))).size).toBe(5);

@@ -14,6 +14,7 @@ export interface Candidate {
   cellZ: number;
   angle: number;
   distance: number;
+  position: { x: number; y: number; z: number };
 }
 
 const SECTOR_COUNT = 6;
@@ -33,15 +34,18 @@ export function collectCandidates(radiusInCells: number): Candidate[] {
       if (!spec) {
         continue;
       }
-      const distance = Math.hypot(spec.centerX, spec.centerZ);
+      // 距离与方位都以塔基为准：玩家看到的是塔，而不是岛中心。
+      const position = highestPoint(spec);
+      const distance = Math.hypot(position.x, position.z);
       if (distance < lighthouseConfig.minDistance || distance > lighthouseConfig.maxDistance) {
         continue;
       }
       candidates.push({
         cellX: dx,
         cellZ: dz,
-        angle: Math.atan2(spec.centerZ, spec.centerX),
+        angle: Math.atan2(position.z, position.x),
         distance,
+        position,
       });
     }
   }
@@ -107,13 +111,10 @@ export function pickLighthouseSites(seed: number): LighthouseSite[] {
   }
 
   return pickFromCandidates(candidates, rand, target)
-    .map((candidate) => {
-      const spec = islandSpecForCell(candidate.cellX, candidate.cellZ);
-      if (!spec) {
-        return null;
-      }
-      return { cellX: candidate.cellX, cellZ: candidate.cellZ, position: highestPoint(spec) };
-    })
-    .filter((site): site is LighthouseSite => site !== null)
+    .map((candidate) => ({
+      cellX: candidate.cellX,
+      cellZ: candidate.cellZ,
+      position: candidate.position,
+    }))
     .sort((a, b) => Math.atan2(a.position.z, a.position.x) - Math.atan2(b.position.z, b.position.x));
 }
