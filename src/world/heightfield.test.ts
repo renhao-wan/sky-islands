@@ -98,10 +98,14 @@ describe('createHeightSampler', () => {
   });
 
   it('不同岛屿产生不同地形', () => {
-    const other = islandSpecForCell(2, 1);
+    const other = islandSpecForCell(1, 0);
+    expect(other).not.toBeNull();
     if (!spec || !other) return;
     const a = createHeightSampler(spec);
     const b = createHeightSampler(other);
     expect(a(spec.centerX, spec.centerZ)).not.toBe(b(other.centerX, other.centerZ));
+    expect(a(spec.centerX + 10, spec.centerZ + 10)).not.toBe(
+      b(other.centerX + 10, other.centerZ + 10),
+    );
   });
 });
