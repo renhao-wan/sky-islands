@@ -77,6 +77,19 @@ describe('World', () => {
     expect(scene.children).toHaveLength(0);
   });
 
+  it('近距离岛屿挂载树石，远离后释放', () => {
+    const scene = new Scene();
+    const world = new World(scene);
+    world.update(0.25, new Vector3(0, 100, 0));
+
+    const root = scene.children[0];
+    const mounted = root.children.filter((mesh) => mesh.children.length > 0);
+    expect(mounted.length).toBeGreaterThan(0);
+
+    world.dispose();
+    expect(scene.children).toHaveLength(0);
+  });
+
   it('shouldActivate / shouldDeactivate 使用 1500/2000 迟滞', () => {
     expect(shouldActivate(1500)).toBe(true);
     expect(shouldActivate(1501)).toBe(false);

@@ -9,7 +9,8 @@ import {
   type IslandInstance,
 } from './IslandChunk';
 import { lodForDistance, lodOpacity, selectLod } from './lod';
-import { playerConfig, worldConfig } from '../config';
+import { createScatterForIsland } from './scatter';
+import { playerConfig, renderConfig, worldConfig } from '../config';
 
 export function cellKey(cellX: number, cellZ: number): string {
   return `${cellX},${cellZ}`;
@@ -47,6 +48,14 @@ export class World {
       const nextLod = selectLod(distance, instance.lod, worldConfig.lodDistances);
       if (nextLod !== instance.lod) {
         setIslandLod(instance, nextLod);
+      }
+      const wantsScatter = distance <= renderConfig.scatter.maxDistance;
+      if (wantsScatter && !instance.scatter) {
+        instance.scatter = createScatterForIsland(instance.spec);
+        instance.mesh.add(instance.scatter.group);
+      } else if (!wantsScatter && instance.scatter) {
+        instance.scatter.dispose();
+        instance.scatter = null;
       }
       setIslandOpacity(
         instance,
@@ -99,6 +108,8 @@ export class World {
 
   dispose(): void {
     for (const instance of this.instances.values()) {
+      instance.scatter?.dispose();
+      instance.scatter = null;
       disposeIsland(instance);
     }
     this.instances.clear();
@@ -140,6 +151,8 @@ export class World {
         instance.spec.centerZ - playerPosition.z,
       );
       if (shouldDeactivate(distance)) {
+        instance.scatter?.dispose();
+        instance.scatter = null;
         disposeIsland(instance);
         this.instances.delete(key);
       }

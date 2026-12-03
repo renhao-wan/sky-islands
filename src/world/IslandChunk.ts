@@ -12,6 +12,7 @@ import { terrainConfig } from '../config';
 import { createHeightSampler, type HeightSampler } from './heightfield';
 import { colorForHeight } from './terrainColor';
 import { LOD_SEGMENTS, type LodLevel } from './lod';
+import type { ScatterInstances } from './scatter';
 
 export interface IslandInstance {
   spec: IslandSpec;
@@ -20,6 +21,7 @@ export interface IslandInstance {
   material: MeshStandardMaterial;
   lod: LodLevel;
   geometries: Array<BufferGeometry | null>;
+  scatter: ScatterInstances | null;
 }
 
 interface RingPoint {
@@ -197,6 +199,7 @@ export function createIslandInstance(spec: IslandSpec, initialLod: LodLevel = 2)
     material,
     lod: initialLod,
     geometries,
+    scatter: null,
   };
 }
 
