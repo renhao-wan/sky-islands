@@ -34,9 +34,8 @@ export function applyCameraRoll(
   camera: Pick<Camera, 'quaternion'>,
   previousRoll: number,
   nextRoll: number,
-  orientationChanged: boolean,
 ): number {
-  if (!orientationChanged && previousRoll !== 0) {
+  if (previousRoll !== 0) {
     camera.quaternion.multiply(
       rollQuat.setFromAxisAngle(ROLL_AXIS, -previousRoll),
     );

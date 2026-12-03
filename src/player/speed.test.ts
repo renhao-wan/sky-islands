@@ -37,17 +37,17 @@ describe('dampFactor', () => {
 describe('applyCameraRoll', () => {
   it('替换上一帧 roll，而不是累积', () => {
     const camera = { quaternion: new Quaternion() };
-    applyCameraRoll(camera, 0, 0.1, false);
+    applyCameraRoll(camera, 0, 0.1);
     const afterFirst = camera.quaternion.clone();
-    applyCameraRoll(camera, 0.1, 0.1, false);
+    applyCameraRoll(camera, 0.1, 0.1);
     expect(camera.quaternion.angleTo(afterFirst)).toBeCloseTo(0, 6);
   });
 
-  it('鼠标改过朝向时跳过移除，避免重复抵消', () => {
-    const camera = { quaternion: new Quaternion() };
-    applyCameraRoll(camera, 0.1, 0.2, true);
+  it('相机已含上一帧 roll 时不累积', () => {
     const axis = new Vector3(0, 0, 1);
-    const expected = new Quaternion().setFromAxisAngle(axis, 0.2);
+    const camera = { quaternion: new Quaternion().setFromAxisAngle(axis, 0.1) };
+    applyCameraRoll(camera, 0.1, 0.1);
+    const expected = new Quaternion().setFromAxisAngle(axis, 0.1);
     expect(camera.quaternion.angleTo(expected)).toBeCloseTo(0, 6);
   });
 });
