@@ -1,12 +1,12 @@
 import {
   ACESFilmicToneMapping,
-  Clock,
   Color,
   DirectionalLight,
   HemisphereLight,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  Timer,
   WebGLRenderer,
 } from 'three';
 import { cameraConfig, lightingConfig } from '../config';
@@ -16,7 +16,7 @@ export class Engine {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
 
-  private readonly clock = new Clock();
+  private readonly timer = new Timer();
   private readonly updaters: Array<(dt: number) => void> = [];
   private readonly onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -62,9 +62,10 @@ export class Engine {
   }
 
   start(): void {
-    this.clock.start();
-    this.renderer.setAnimationLoop(() => {
-      const dt = Math.min(this.clock.getDelta(), 0.1);
+    this.timer.connect(document);
+    this.renderer.setAnimationLoop((time) => {
+      this.timer.update(time);
+      const dt = Math.min(this.timer.getDelta(), 0.1);
       for (const fn of this.updaters) {
         fn(dt);
       }
@@ -74,6 +75,7 @@ export class Engine {
 
   dispose(): void {
     this.renderer.setAnimationLoop(null);
+    this.timer.disconnect();
     window.removeEventListener('resize', this.onResize);
     this.renderer.dispose();
   }

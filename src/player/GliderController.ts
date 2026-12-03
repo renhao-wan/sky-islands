@@ -1,7 +1,7 @@
 import { Vector3, type Camera } from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { playerConfig, worldConfig } from '../config';
-import { sampleHeight } from '../world/heightfield';
+import { isInsideIsland, sampleHeight } from '../world/heightfield';
 import { integrateVelocity, resolveCollision } from './physics';
 
 export class GliderController {
@@ -73,11 +73,17 @@ export class GliderController {
       this.move.y -= playerConfig.verticalAccel;
     }
 
+    const prevY = this.position.y;
+    const prevGround = sampleHeight(this.position.x, this.position.z);
+
     integrateVelocity(this.velocity, this.move, playerConfig.damping, dt);
     this.position.addScaledVector(this.velocity, dt);
 
-    const ground = sampleHeight(this.position.x, this.position.z);
-    resolveCollision(this.position, this.velocity, ground, playerConfig.clearance);
+    if (isInsideIsland(this.position.x, this.position.z)) {
+      const ground = sampleHeight(this.position.x, this.position.z);
+      const fromAbove = prevY >= prevGround + playerConfig.clearance;
+      resolveCollision(this.position, this.velocity, ground, playerConfig.clearance, fromAbove);
+    }
   }
 
   dispose(): void {

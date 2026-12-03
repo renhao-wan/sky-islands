@@ -44,6 +44,15 @@ describe('resolveCollision', () => {
     expect(velocity.y).toBe(-5);
   });
 
+  it('从下方进入时不抬升', () => {
+    const position = new Vector3(0, 1, 0);
+    const velocity = new Vector3(0, 5, 0);
+    const hit = resolveCollision(position, velocity, 10, 2, false);
+    expect(hit).toBe(false);
+    expect(position.y).toBe(1);
+    expect(velocity.y).toBe(5);
+  });
+
   it('贴地时的向上速度保留', () => {
     const position = new Vector3(0, 11, 0);
     const velocity = new Vector3(0, 8, 0);

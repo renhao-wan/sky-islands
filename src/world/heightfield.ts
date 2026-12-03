@@ -17,6 +17,12 @@ export function sampleHeight(x: number, z: number): number {
   return base * mask * worldConfig.amplitude;
 }
 
+export function isInsideIsland(x: number, z: number): boolean {
+  const dx = x - worldConfig.center.x;
+  const dz = z - worldConfig.center.z;
+  return Math.sqrt(dx * dx + dz * dz) <= worldConfig.radius;
+}
+
 export function islandRadius(): number {
   return worldConfig.radius;
 }

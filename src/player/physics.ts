@@ -15,7 +15,11 @@ export function resolveCollision(
   velocity: Vector3,
   terrainHeight: number,
   clearance: number,
+  fromAbove = true,
 ): boolean {
+  if (!fromAbove) {
+    return false;
+  }
   const minY = terrainHeight + clearance;
   if (position.y >= minY) {
     return false;

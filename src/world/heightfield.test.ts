@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { islandCenter, islandRadius, sampleHeight, smoothstep } from './heightfield';
+import {
+  isInsideIsland,
+  islandCenter,
+  islandRadius,
+  sampleHeight,
+  smoothstep,
+} from './heightfield';
 import { worldConfig } from '../config';
 
 describe('smoothstep', () => {
@@ -40,6 +46,14 @@ describe('sampleHeight', () => {
       const r = (i / 2000) * worldConfig.radius * 1.2;
       expect(sampleHeight(Math.cos(angle) * r, Math.sin(angle) * r)).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('isInsideIsland', () => {
+  it('岛心在内，半径外不在内', () => {
+    expect(isInsideIsland(worldConfig.center.x, worldConfig.center.z)).toBe(true);
+    expect(isInsideIsland(worldConfig.center.x + worldConfig.radius, worldConfig.center.z)).toBe(true);
+    expect(isInsideIsland(worldConfig.center.x + worldConfig.radius * 1.01, worldConfig.center.z)).toBe(false);
   });
 });
 

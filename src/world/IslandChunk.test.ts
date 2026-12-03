@@ -82,7 +82,7 @@ describe('buildSkirtGeometry', () => {
     expect(geo.getAttribute('uv')).toBeUndefined();
   });
 
-  it('第一个横向三角形法线朝下，正面朝向岛外', () => {
+  it('所有裙边三角形朝下，横向面朝外', () => {
     const geo = buildSkirtGeometry();
     const pos = geo.getAttribute('position');
     const index = geo.getIndex();
@@ -90,11 +90,38 @@ describe('buildSkirtGeometry', () => {
     if (!index) {
       return;
     }
-    const a = new Vector3().fromBufferAttribute(pos, index.getX(0));
-    const b = new Vector3().fromBufferAttribute(pos, index.getX(1));
-    const c = new Vector3().fromBufferAttribute(pos, index.getX(2));
-    const normal = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(c, a));
-    expect(normal.y).toBeLessThan(0);
+
+    const boundaryCount = 4 * worldConfig.segments;
+    const lateralIndexCount = 3 * boundaryCount * 6;
+    const a = new Vector3();
+    const b = new Vector3();
+    const c = new Vector3();
+    const ab = new Vector3();
+    const ac = new Vector3();
+    const normal = new Vector3();
+
+    for (let i = 0; i < index.count; i += 3) {
+      a.fromBufferAttribute(pos, index.getX(i));
+      b.fromBufferAttribute(pos, index.getX(i + 1));
+      c.fromBufferAttribute(pos, index.getX(i + 2));
+      ab.subVectors(b, a);
+      ac.subVectors(c, a);
+      normal.crossVectors(ab, ac);
+      if (normal.lengthSq() < 1e-12) {
+        continue;
+      }
+      normal.normalize();
+      expect(normal.y).toBeLessThanOrEqual(1e-3);
+
+      if (i < lateralIndexCount) {
+        const cx = (a.x + b.x + c.x) / 3;
+        const cz = (a.z + b.z + c.z) / 3;
+        const radialLength = Math.hypot(cx, cz);
+        if (radialLength > 1e-6) {
+          expect((normal.x * cx + normal.z * cz) / radialLength).toBeGreaterThanOrEqual(-1e-3);
+        }
+      }
+    }
   });
 });
 
