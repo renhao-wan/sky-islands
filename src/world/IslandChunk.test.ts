@@ -7,6 +7,8 @@ import {
   disposeIsland,
   setIslandLod,
   setIslandOpacity,
+  terrainIndexCount,
+  terrainVertexCount,
 } from './IslandChunk';
 import { createHeightSampler } from './heightfield';
 import { LOD_SEGMENTS } from './lod';
@@ -38,9 +40,9 @@ describe('buildIslandGeometry', () => {
     const sampler = createHeightSampler(spec);
     const pos = geo.getAttribute('position');
     // 合并几何中地形顶点排在最前；只检查地形顶点（裙边顶点经过下沉）
-    const terrainVertexCount = 17 * 17;
+    const terrainVertices = terrainVertexCount(16);
     let maxAbsExpected = 0;
-    for (let i = 0; i < terrainVertexCount; i++) {
+    for (let i = 0; i < terrainVertices; i++) {
       const localX = pos.getX(i);
       const localZ = pos.getZ(i);
       const expected = sampler(spec.centerX + localX, spec.centerZ + localZ);
@@ -51,14 +53,49 @@ describe('buildIslandGeometry', () => {
     expect(maxAbsExpected).toBeGreaterThan(1);
   });
 
+  it('地形顶点全部落在圆形轮廓内', () => {
+    const geo = buildIslandGeometry(spec, 32);
+    const pos = geo.getAttribute('position');
+    const terrainVertices = terrainVertexCount(32);
+    for (let i = 0; i < terrainVertices; i++) {
+      const radius = Math.hypot(pos.getX(i), pos.getZ(i));
+      expect(radius).toBeLessThanOrEqual(spec.radius + 1e-3);
+    }
+  });
+
+  it('地形三角形全部朝上', () => {
+    const geo = buildIslandGeometry(spec, 16);
+    const pos = geo.getAttribute('position');
+    const index = geo.getIndex();
+    expect(index).not.toBeNull();
+    if (!index) return;
+
+    const a = new Vector3();
+    const b = new Vector3();
+    const c = new Vector3();
+    const ab = new Vector3();
+    const ac = new Vector3();
+    const normal = new Vector3();
+    for (let i = 0; i < terrainIndexCount(16); i += 3) {
+      a.fromBufferAttribute(pos, index.getX(i));
+      b.fromBufferAttribute(pos, index.getX(i + 1));
+      c.fromBufferAttribute(pos, index.getX(i + 2));
+      ab.subVectors(b, a);
+      ac.subVectors(c, a);
+      normal.crossVectors(ab, ac);
+      if (normal.lengthSq() < 1e-12) continue;
+      expect(normal.y).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   it('最高地形顶点使用雪色', () => {
     const geo = buildIslandGeometry(spec, 16);
     const pos = geo.getAttribute('position');
     const colors = geo.getAttribute('color');
     // 只在地形顶点范围内寻找最高点
-    const terrainVertexCount = 17 * 17;
+    const terrainVertices = terrainVertexCount(16);
     let maxIndex = 0;
-    for (let i = 1; i < terrainVertexCount; i++) {
+    for (let i = 1; i < terrainVertices; i++) {
       if (pos.getY(i) > pos.getY(maxIndex)) maxIndex = i;
     }
 
@@ -80,10 +117,10 @@ describe('buildIslandGeometry', () => {
     expect(index).not.toBeNull();
     if (!index) return;
 
-    const boundaryCount = 4 * 16;
+    const boundaryCount = 16;
     const lateralIndexCount = 3 * boundaryCount * 6;
     // 合并几何中地形三角形排在裙边之前，跳过它们
-    const terrainIndexCount = 16 * 16 * 6;
+    const terrainTriangles = terrainIndexCount(16);
     const a = new Vector3();
     const b = new Vector3();
     const c = new Vector3();
@@ -91,7 +128,7 @@ describe('buildIslandGeometry', () => {
     const ac = new Vector3();
     const normal = new Vector3();
 
-    for (let i = terrainIndexCount; i < index.count; i += 3) {
+    for (let i = terrainTriangles; i < index.count; i += 3) {
       a.fromBufferAttribute(pos, index.getX(i));
       b.fromBufferAttribute(pos, index.getX(i + 1));
       c.fromBufferAttribute(pos, index.getX(i + 2));
@@ -102,7 +139,7 @@ describe('buildIslandGeometry', () => {
       normal.normalize();
       expect(normal.y).toBeLessThanOrEqual(1e-3);
 
-      if (i - terrainIndexCount < lateralIndexCount) {
+      if (i - terrainTriangles < lateralIndexCount) {
         const cx = (a.x + b.x + c.x) / 3;
         const cz = (a.z + b.z + c.z) / 3;
         const radialLength = Math.hypot(cx, cz);
