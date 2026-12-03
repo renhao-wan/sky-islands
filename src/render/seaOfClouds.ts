@@ -74,13 +74,13 @@ const fragmentShader = `
     vec2 drift1 = vec2(uTime * 0.008, uTime * 0.004);
     vec2 drift2 = vec2(-uTime * 0.012, uTime * 0.006);
 
-    float n1 = fbm(uv * 0.0012 + drift1);
-    float n2 = fbm(uv * 0.0021 + drift2);
+    float n1 = fbm(uv * 0.0035 + drift1);
+    float n2 = fbm(uv * 0.0055 + drift2);
     float density = n1 * 0.65 + n2 * 0.45;
-    float cloud = smoothstep(0.35, 0.75, density);
+    float cloud = smoothstep(0.28, 0.62, density);
 
-    float dx = fbm((uv + vec2(8.0, 0.0)) * 0.0012 + drift1)
-             - fbm((uv - vec2(8.0, 0.0)) * 0.0012 + drift1);
+    float dx = fbm((uv + vec2(8.0, 0.0)) * 0.0035 + drift1)
+             - fbm((uv - vec2(8.0, 0.0)) * 0.0035 + drift1);
     vec2 sunFlat = normalize(uSunDirection.xz + vec2(1e-5));
     float light = clamp(0.5 + dx * 4.0 * dot(sunFlat, vec2(1.0, 0.0)), 0.0, 1.0);
     vec3 color = mix(uShadowColor, uCloudColor, light);
