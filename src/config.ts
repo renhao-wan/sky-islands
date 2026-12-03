@@ -102,6 +102,6 @@ export const renderConfig = {
   postprocessing: {
     enabled: true,
     bloomRadius: 0.6,
-    bloomThreshold: 0.85,
+    bloomThreshold: 5,
   },
 };

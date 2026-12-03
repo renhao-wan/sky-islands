@@ -165,8 +165,10 @@ export function createPostprocessing(
 };
 ```
 
-- `EffectComposer` + `RenderPass` + `UnrealBloomPass`。
-- 参数：`strength` 由昼夜状态给出，`radius = 0.6`，`threshold = 0.85`。
+- `EffectComposer` + `RenderPass` + `UnrealBloomPass` + `OutputPass`。
+- 参数：`strength` 由昼夜状态给出，`radius = 0.6`，`threshold = 5`。
+- `OutputPass` 放在链尾。渲染到 render target 时 three 会禁用 tone mapping 与 sRGB 输出转换，缺少它会导致画面发灰变暗。
+- `threshold` 工作在 tone mapping 之前的 HDR 线性空间，实测 0.85 会把大片天空与云海纳入泛光、出现全屏灰雾；改为 5 后只有太阳盘与最亮云海边缘发光。
 - `setBloomStrength` 与当前值差小于 0.01 时直接返回。
 - `setSize` 同时更新 composer 与 bloom pass 的分辨率；`Engine.onResize` 调用。
 - `dispose` 释放 composer 的 render target 与 pass。
@@ -191,10 +193,10 @@ export function targetRoll(sideSpeed: number, cfg: { maxRoll: number; speedForMa
 - 每帧用阻尼（`1 - exp(-k * dt)`）向目标 FOV / roll 靠拢。
 - FOV 变化超过 0.01° 时写 `camera.fov` 并 `updateProjectionMatrix()`。
 - roll 施加在相机局部 Z 轴：
-  1. 若本帧收到 `PointerLockControls` 的 `change`（鼠标改过朝向），清零上一帧记录的 roll；
-  2. 否则先把相机四元数乘以「上一帧 roll 的逆」；
-  3. 再乘以新 roll 的四元数，并记录。
-- 该逻辑抽成 `applyCameraRoll(camera, previousRoll, nextRoll, orientationChanged)` 纯函数，便于单测；`orientationChanged` 为真时跳过「移除上一帧 roll」。
+  1. 每帧先把相机四元数乘以「上一帧 roll 的逆」；
+  2. 再乘以新 roll 的四元数，并记录。
+- 该逻辑抽成 `applyCameraRoll(camera, previousRoll, nextRoll)` 纯函数，便于单测。
+- 不能依赖「鼠标改朝向后四元数里没有上一帧 roll」：`PointerLockControls` 用 YXZ 欧拉分解/重组，roll（z 分量）会被原样保留；跳过移除会让 roll 在鼠标移动时持续累积（实测 0.5 秒可从 8° 累积到 31.5°）。实现中已删除 `change` 监听与 `orientationChanged` 参数。
 
 ### 配置
 
@@ -215,7 +217,7 @@ export const playerConfig = {
 ```ts
 dayCycle: { cycleSeconds: 240, maxElevationDeg: 65, startTime: 0 },
 stars: { count: 1200, radius: 2500, color: '#dfe8ff', twinkleSpeed: 1.5 },
-postprocessing: { enabled: true, bloomRadius: 0.6, bloomThreshold: 0.85 },
+postprocessing: { enabled: true, bloomRadius: 0.6, bloomThreshold: 5 },
 ```
 
 关键帧颜色表放在 `dayCycle.ts` 内部常量，不放进 `config.ts`（结构与插值逻辑绑定）。
@@ -241,6 +243,13 @@ postprocessing: { enabled: true, bloomRadius: 0.6, bloomThreshold: 0.85 },
 4. 加速时视野拉伸、转弯时机身倾斜，松开后平滑回正。
 5. `npm test`、`npx tsc --noEmit`、`npm run build` 通过；推送后 Pages 正常更新。
 6. 浏览器实测帧率记录到 spec（沿用 W4 的测法：5 秒采样，记录平均与最差帧）。
+
+### 实测记录（2026-12-03）
+
+- 环境：Chrome（有头）、1283×667 视口、devicePixelRatio 1.5、`npm run dev`。
+- 两次 5 秒 rAF 采样（页面置于前台、后处理开启）：平均 58.2 / 58.9 fps，平均帧 17.18 / 16.99 ms，最差帧 33.4 / 33.5 ms。对比 W4 的 60.0 fps / 最差 17.1 ms，开销来自 bloom 与 OutputPass，仍在 60 fps 档。
+- 昼夜：4 分钟周期内确认黄昏→夜晚→日出→白天；深夜天空为深蓝黑，星空关闭/开启切换正常（`starOpacity` 1 时可见 1200 个点）。
+- 自动化浏览器禁止 Pointer Lock，鼠标抬头看星空与「加速 + 转弯」手感无法脚本复现；星空通过运行时抬头与临时改色确认渲染，速度感的数学路径由单测覆盖，手感待人工验收。
 
 ## 十一、风险与对策
 
