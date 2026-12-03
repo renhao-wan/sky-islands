@@ -1,4 +1,5 @@
 import { worldConfig } from '../config';
+import type { IslandSpec } from './cellHash';
 import { PerlinNoise } from './noise';
 
 const noise = new PerlinNoise(worldConfig.seed);
@@ -29,4 +30,21 @@ export function islandRadius(): number {
 
 export function islandCenter(): { x: number; z: number } {
   return worldConfig.center;
+}
+
+export type HeightSampler = (x: number, z: number) => number;
+
+export function createHeightSampler(spec: IslandSpec): HeightSampler {
+  const noise = new PerlinNoise(spec.seed);
+  return (x: number, z: number): number => {
+    const dx = x - spec.centerX;
+    const dz = z - spec.centerZ;
+    const r = Math.sqrt(dx * dx + dz * dz) / spec.radius;
+    if (r >= 1) {
+      return 0;
+    }
+    const mask = smoothstep(1.0, 0.6, r);
+    const base = noise.fbm(x * worldConfig.noiseScale, z * worldConfig.noiseScale);
+    return base * mask * spec.amplitude;
+  };
 }
