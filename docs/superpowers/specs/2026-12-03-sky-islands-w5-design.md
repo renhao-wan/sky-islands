@@ -168,11 +168,11 @@ export function createPostprocessing(
 - `EffectComposer` + `RenderPass` + `UnrealBloomPass` + `OutputPass`。
 - 参数：`strength` 由昼夜状态给出，`radius = 0.6`，`threshold = 5`。
 - `OutputPass` 放在链尾。渲染到 render target 时 three 会禁用 tone mapping 与 sRGB 输出转换，缺少它会导致画面发灰变暗。
-- `threshold` 工作在 tone mapping 之前的 HDR 线性空间，实测 0.85 会把大片天空与云海纳入泛光、出现全屏灰雾；改为 5 后只有太阳盘与最亮云海边缘发光。
+- `threshold` 工作在 tone mapping 之前的 HDR 线性空间，实测 0.85 会把大片天空与云海纳入泛光、出现全屏灰雾；`1.2`、`3` 仍有明显灰雾，改为 `5` 后画面正常。云海材质输出的是线性分量 ≤ 1 的颜色，因此阈值 5 下云海不参与泛光，实际发光只有太阳盘。
 - `setBloomStrength` 与当前值差小于 0.01 时直接返回。
 - `setSize` 同时更新 composer 与 bloom pass 的分辨率；`Engine.onResize` 调用。
 - `dispose` 释放 composer 的 render target 与 pass。
-- 取舍：bloom 在 ACES 色调映射后的颜色上工作，属屏幕空间效果，不追求物理正确的线性辉光；通过 threshold 控制只有太阳盘、云海亮部等区域发光。
+- 取舍：bloom 属屏幕空间效果，不追求物理正确的线性辉光；通过 threshold 控制只有太阳盘与天空最亮处发光；云海本身输出 LDR 颜色，不参与泛光。
 - 若目标设备掉帧，可把 `renderConfig.postprocessing.enabled` 置 false 回退到直接渲染。
 
 ## 七、速度感（`GliderController`）
@@ -239,7 +239,7 @@ postprocessing: { enabled: true, bloomRadius: 0.6, bloomThreshold: 5 },
 
 1. 启动画面与 W4 一致；4 分钟内能依次看到黄昏、夜晚星空、日出、白天。
 2. 夜晚岛屿轮廓可辨认，星空随相机移动不穿帮，白天星空不可见。
-3. 太阳、云海亮部有轻微 bloom，岛屿与树石不过曝。
+3. 太阳盘有轻微 bloom，岛屿与树石不过曝。
 4. 加速时视野拉伸、转弯时机身倾斜，松开后平滑回正。
 5. `npm test`、`npx tsc --noEmit`、`npm run build` 通过；推送后 Pages 正常更新。
 6. 浏览器实测帧率记录到 spec（沿用 W4 的测法：5 秒采样，记录平均与最差帧）。
@@ -256,7 +256,7 @@ postprocessing: { enabled: true, bloomRadius: 0.6, bloomThreshold: 5 },
 | 风险 | 对策 |
 |---|---|
 | bloom 全屏 pass 掉帧 | 配置开关 `postprocessing.enabled`；必要时降分辨率或关 bloom |
-| PointerLockControls 与 roll 的四元数互相覆盖 | 用 `change` 事件判断，抽纯函数测试；异常时退化为仅 FOV |
+| PointerLockControls 与 roll 的四元数互相覆盖 | 每帧先无条件移除上一帧 roll 再叠加，抽纯函数测试；异常时退化为仅 FOV |
 | 夜晚太黑看不清岛 | 半球光保底 0.25、雾色不用纯黑；浏览器验收逐档调 |
 | 4 分钟循环过快导致眩晕 | `cycleSeconds` 可配置；验收时确认节奏 |
 | 颜色关键帧与 W4 不一致导致启动跳变 | t=0 状态用测试锚定 W4 配置值 |
