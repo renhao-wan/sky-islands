@@ -112,7 +112,7 @@ interface IslandInstance {
 }
 ```
 
-- `createIslandInstance(spec): IslandInstance`：先建 LOD2（最省）作为初始几何，避免激活时一次性生成三档。
+- `createIslandInstance(spec, initialLod = 2): IslandInstance`：按距离用 `lodForDistance` 选择初始档位（≤500 → 0、≤1100 → 1、其余 → 2），只生成该档几何，避免激活时一次性生成三档，也避免 2→1→0 的连续重建。
 - `setIslandLod(instance, lod)`：缓存命中则直接切换，否则生成并缓存后切换；替换 `mesh.geometry`，不重建材质。
 - 每岛独立材质（`vertexColors + flatShading`），以便单独控制透明度；`lodOpacity` 变化时设置 `material.opacity`，并在 `opacity < 1` 时开启 `transparent`，回到 1 时关闭。
 - `disposeIsland(instance)`：释放三档 geometry、材质，从场景移除。
@@ -157,11 +157,11 @@ export class World {
 
 | 指标 | 目标 |
 |---|---|
-| 激活岛数 | 6–10 |
+| 激活岛数 | 约 100（1500 半径 + 200 cell + 55% 密度的必然结果；早期文档的 6–10 与参数矛盾，以此为准） |
 | 单岛三角形 | LOD0 约 32k，LOD1 约 8k，LOD2 约 2k |
-| 总 draw call | < 20 |
+| 总 draw call | 与激活岛数同阶（每岛 1 个合并 mesh），依靠视锥剔除、LOD、不可见岛 `visible=false` 控制 |
 | 调度开销 | 每 0.2 秒 361 次哈希检查 |
-| 单帧 | < 16ms |
+| 单帧 | 以浏览器实测 60fps 为准 |
 
 三档几何缓存的内存上限约为 10 座岛 × 22k 顶点，可控。
 
@@ -179,7 +179,7 @@ export class World {
 2. 向前飞行时，新岛在 1500 内淡入；远离后淡出，并在 2000 处卸载。
 3. 近处岛屿明显更精细，远处更低面数；LOD 切换无可见闪烁。
 4. 飞向岛面有碰撞，岛间空隙可自由下探。
-5. 60fps 稳定，激活岛数与 draw call 在预算内。
+5. 60fps 稳定；激活约 100 座岛，依靠 LOD、视锥剔除与不可见岛跳过控制绘制量。
 6. `npx vitest run`、`npx tsc --noEmit`、`npm run build` 全部通过，推送后 Pages 正常更新。
 
 ## 八、风险与对策
@@ -187,7 +187,7 @@ export class World {
 | 风险 | 对策 |
 |---|---|
 | 透明材质导致排序穿插 | 仅在 1300–1500 过渡带开启 `transparent`；不透明时关闭，减少排序开销 |
-| 激活时同步生成几何造成卡顿 | 先只建 LOD2；LOD0 在距离进入 500 时才生成，生成成本分散到接近过程中 |
+| 激活时同步生成几何造成卡顿 | 按距离直接生成目标档几何，避免 2→1→0 连续重建，生成成本随接近过程分散 |
 | 跨 cell 岛重叠导致查询漏岛 | 激活扫描 3 圈以上（实际 9 圈），`sampleGround` 遍历全部激活实例 |
 | 三档缓存内存偏高 | 卸载时释放几何；后续可只缓存当前与相邻档 |
 | 无雾时远处淡出仍显生硬 | W2 接受，W4 用雾加强 |
