@@ -83,8 +83,13 @@ describe('World', () => {
     world.update(0.25, new Vector3(0, 100, 0));
 
     const root = scene.children[0];
-    const mounted = root.children.filter((mesh) => mesh.children.length > 0);
-    expect(mounted.length).toBeGreaterThan(0);
+    const mountedMesh = root.children.find((mesh) => mesh.children.length > 0);
+    expect(mountedMesh).toBeDefined();
+    if (!mountedMesh) return;
+
+    world.update(0.25, new Vector3(1200, 100, 0));
+    expect(mountedMesh.children).toHaveLength(0);
+    expect(root.children).toContain(mountedMesh);
 
     world.dispose();
     expect(scene.children).toHaveLength(0);
