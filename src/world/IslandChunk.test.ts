@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
 import { buildSkirtGeometry, buildTerrainGeometry, createIslandMesh } from './IslandChunk';
 import { sampleHeight } from './heightfield';
 import { worldConfig } from '../config';
@@ -56,6 +57,21 @@ describe('buildSkirtGeometry', () => {
     expect(geo.getAttribute('color')).toBeDefined();
     expect(geo.getAttribute('normal')).toBeDefined();
     expect(geo.getAttribute('uv')).toBeUndefined();
+  });
+
+  it('第一个横向三角形法线朝下，正面朝向岛外', () => {
+    const geo = buildSkirtGeometry();
+    const pos = geo.getAttribute('position');
+    const index = geo.getIndex();
+    expect(index).not.toBeNull();
+    if (!index) {
+      return;
+    }
+    const a = new Vector3().fromBufferAttribute(pos, index.getX(0));
+    const b = new Vector3().fromBufferAttribute(pos, index.getX(1));
+    const c = new Vector3().fromBufferAttribute(pos, index.getX(2));
+    const normal = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(c, a));
+    expect(normal.y).toBeLessThan(0);
   });
 });
 

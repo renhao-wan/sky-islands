@@ -119,8 +119,8 @@ export function buildSkirtGeometry(): BufferGeometry {
     const limit = closed ? count : count - 1;
     for (let i = 0; i < limit; i++) {
       const next = (i + 1) % count;
-      indices.push(upper[i], lower[i], lower[next]);
-      indices.push(upper[i], lower[next], upper[next]);
+      indices.push(upper[i], lower[next], lower[i]);
+      indices.push(upper[i], upper[next], lower[next]);
     }
   };
 
@@ -131,7 +131,7 @@ export function buildSkirtGeometry(): BufferGeometry {
   const lastRing = ringIndices[ringIndices.length - 1];
   for (let i = 0; i < lastRing.length; i++) {
     const next = (i + 1) % lastRing.length;
-    indices.push(lastRing[i], bottomIndex, lastRing[next]);
+    indices.push(lastRing[i], lastRing[next], bottomIndex);
   }
 
   const geometry = new BufferGeometry();
