@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Scene, type InstancedMesh } from 'three';
 import { islandSpecForCell } from './cellHash';
 import {
   createRockGeometry,
@@ -49,13 +50,39 @@ describe('几何工厂', () => {
       geo.dispose();
     }
   });
+
+  it('岩石几何合并为 indexed', () => {
+    expect(createRockGeometry().getIndex()).not.toBeNull();
+  });
 });
 
 describe('createScatterForIsland', () => {
   it('创建实例组并可销毁', () => {
+    const scene = new Scene();
     const scatter = createScatterForIsland(spec);
+    scene.add(scatter.group);
     expect(scatter.group.children.length).toBeGreaterThan(0);
     scatter.dispose();
     expect(scatter.group.parent).toBeNull();
+  });
+
+  it('销毁其中一个岛不影响另一个岛', () => {
+    const scene = new Scene();
+    const otherSpec = {
+      ...spec,
+      seed: spec.seed ^ 0x9e3779b9,
+      centerX: spec.centerX + 500,
+    };
+    const first = createScatterForIsland(spec);
+    const second = createScatterForIsland(otherSpec);
+    scene.add(first.group);
+    scene.add(second.group);
+
+    first.dispose();
+
+    expect(second.group.parent).toBe(scene);
+    expect(second.group.children.length).toBeGreaterThan(0);
+    const mesh = second.group.children[0] as InstancedMesh;
+    expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(0);
   });
 });

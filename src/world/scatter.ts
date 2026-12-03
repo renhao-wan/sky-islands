@@ -5,11 +5,13 @@ import {
   Group,
   IcosahedronGeometry,
   InstancedMesh,
-  Matrix4,
   MeshStandardMaterial,
   Object3D,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {
+  mergeGeometries,
+  mergeVertices,
+} from 'three/addons/utils/BufferGeometryUtils.js';
 import { renderConfig } from '../config';
 import type { IslandSpec } from './cellHash';
 import { createHeightSampler } from './heightfield';
@@ -92,7 +94,9 @@ export function createTreeGeometry(): BufferGeometry {
 }
 
 export function createRockGeometry(): BufferGeometry {
-  const geometry = new IcosahedronGeometry(1.2, 0);
+  const base = new IcosahedronGeometry(1.2, 0);
+  const geometry = mergeVertices(base);
+  base.dispose();
   const position = geometry.getAttribute('position');
   const rand = mulberry32(0x51a7);
   for (let i = 0; i < position.count; i++) {
@@ -137,7 +141,6 @@ export function createScatterForIsland(spec: IslandSpec): ScatterInstances {
 
   const group = new Group();
   const dummy = new Object3D();
-  const matrix = new Matrix4();
   const meshes: InstancedMesh[] = [];
 
   const build = (
@@ -151,7 +154,7 @@ export function createScatterForIsland(spec: IslandSpec): ScatterInstances {
       dummy.rotation.set(0, item.rotation, 0);
       dummy.scale.setScalar(item.scale);
       dummy.updateMatrix();
-      mesh.setMatrixAt(index, matrix.copy(dummy.matrix));
+      mesh.setMatrixAt(index, dummy.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
     group.add(mesh);
@@ -167,7 +170,9 @@ export function createScatterForIsland(spec: IslandSpec): ScatterInstances {
       for (const mesh of meshes) {
         mesh.dispose();
       }
+      meshes.length = 0;
       group.removeFromParent();
+      group.clear();
     },
   };
 }
