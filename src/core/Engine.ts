@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { cameraConfig, renderConfig } from '../config';
 import { createFog } from '../render/fog';
+import { createSeaOfClouds } from '../render/seaOfClouds';
 import { createSky } from '../render/sky';
 
 export class Engine {
@@ -20,6 +21,7 @@ export class Engine {
   readonly sunDirection: Vector3;
 
   private readonly timer = new Timer();
+  private readonly clouds = createSeaOfClouds();
   private readonly updaters: Array<(dt: number) => void> = [];
   private readonly onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -38,6 +40,7 @@ export class Engine {
     this.scene = new Scene();
     const { mesh: sky, sunDirection } = createSky();
     this.scene.add(sky);
+    this.scene.add(this.clouds.mesh);
     this.sunDirection = sunDirection;
     this.scene.fog = createFog();
 
@@ -73,6 +76,7 @@ export class Engine {
     this.timer.connect(document);
     this.renderer.setAnimationLoop((time) => {
       this.timer.update(time);
+      this.clouds.update(this.timer.getElapsed(), this.camera.position.x, this.camera.position.z);
       const dt = Math.min(this.timer.getDelta(), 0.1);
       for (const fn of this.updaters) {
         fn(dt);
@@ -84,6 +88,7 @@ export class Engine {
   dispose(): void {
     this.renderer.setAnimationLoop(null);
     this.timer.disconnect();
+    this.clouds.dispose();
     window.removeEventListener('resize', this.onResize);
     this.renderer.dispose();
   }
