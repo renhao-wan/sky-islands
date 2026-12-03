@@ -43,6 +43,8 @@ export const playerConfig = {
   damping: 0.98,
   clearance: 2,
   spawnOffsetY: 100,
+  speedFov: { baseFov: 60, maxFov: 72, speedForMaxFov: 55 },
+  roll: { maxRoll: (8 * Math.PI) / 180, speedForMaxRoll: 18 },
 };
 
 export const cameraConfig = {

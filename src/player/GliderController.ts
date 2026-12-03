@@ -1,19 +1,26 @@
-import { Vector3, type Camera } from 'three';
+import { Vector3, type PerspectiveCamera } from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { playerConfig } from '../config';
 import type { World } from '../world/World';
 import { integrateVelocity, resolveCollision } from './physics';
+import { applyCameraRoll, dampFactor, speedFov, targetRoll } from './speed';
 
 export class GliderController {
   readonly controls: PointerLockControls;
 
-  private readonly camera: Camera;
+  private readonly camera: PerspectiveCamera;
   private readonly world: World;
   private readonly keys = new Set<string>();
   private readonly velocity = new Vector3();
   private readonly forward = new Vector3();
   private readonly right = new Vector3();
   private readonly move = new Vector3();
+  private appliedRoll = 0;
+  private currentFov = playerConfig.speedFov.baseFov;
+  private orientationChanged = false;
+  private readonly onControlsChange = (): void => {
+    this.orientationChanged = true;
+  };
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.keys.add(event.code);
   };
@@ -22,7 +29,7 @@ export class GliderController {
   };
 
   constructor(
-    camera: Camera,
+    camera: PerspectiveCamera,
     domElement: HTMLElement,
     world: World,
     spawn: Vector3,
@@ -35,6 +42,7 @@ export class GliderController {
     this.controls.object.position.copy(spawn);
     camera.lookAt(lookTarget);
 
+    this.controls.addEventListener('change', this.onControlsChange);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
   }
@@ -96,11 +104,35 @@ export class GliderController {
         fromAbove,
       );
     }
+
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const sideSpeed = this.velocity.dot(this.right);
+    const frame = dampFactor(dt, 6);
+
+    this.currentFov +=
+      (speedFov(speed, playerConfig.speedFov) - this.currentFov) * frame;
+    if (Math.abs(this.camera.fov - this.currentFov) > 0.01) {
+      this.camera.fov = this.currentFov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    const desiredRoll = targetRoll(sideSpeed, playerConfig.roll);
+    // 鼠标刚改过朝向时，相机四元数里已没有上一帧 roll，平滑起点视为 0
+    const previousRoll = this.orientationChanged ? 0 : this.appliedRoll;
+    const nextRoll = previousRoll + (desiredRoll - previousRoll) * frame;
+    this.appliedRoll = applyCameraRoll(
+      this.camera,
+      previousRoll,
+      nextRoll,
+      this.orientationChanged,
+    );
+    this.orientationChanged = false;
   }
 
   dispose(): void {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    this.controls.removeEventListener('change', this.onControlsChange);
     this.controls.disconnect();
   }
 }

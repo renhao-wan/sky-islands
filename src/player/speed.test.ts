@@ -1,0 +1,53 @@
+import { Quaternion, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { applyCameraRoll, dampFactor, speedFov, targetRoll } from './speed';
+
+const fovCfg = { baseFov: 60, maxFov: 72, speedForMaxFov: 55 };
+const rollCfg = { maxRoll: (8 * Math.PI) / 180, speedForMaxRoll: 18 };
+
+describe('speedFov', () => {
+  it('静止为基础 FOV，极速为最大 FOV，超速不超过上限', () => {
+    expect(speedFov(0, fovCfg)).toBe(60);
+    expect(speedFov(55, fovCfg)).toBe(72);
+    expect(speedFov(200, fovCfg)).toBe(72);
+  });
+
+  it('中间速度线性插值', () => {
+    expect(speedFov(27.5, fovCfg)).toBeCloseTo(66, 6);
+  });
+});
+
+describe('targetRoll', () => {
+  it('侧向速度决定方向与大小并 clamp', () => {
+    expect(targetRoll(0, rollCfg)).toBe(0);
+    expect(targetRoll(9, rollCfg)).toBeCloseTo(-rollCfg.maxRoll / 2, 6);
+    expect(targetRoll(100, rollCfg)).toBeCloseTo(-rollCfg.maxRoll, 6);
+    expect(targetRoll(-100, rollCfg)).toBeCloseTo(rollCfg.maxRoll, 6);
+  });
+});
+
+describe('dampFactor', () => {
+  it('dt 越大越接近 1，始终在 [0,1)', () => {
+    expect(dampFactor(0, 6)).toBe(0);
+    expect(dampFactor(1 / 60, 6)).toBeGreaterThan(0);
+    expect(dampFactor(1, 6)).toBeLessThan(1);
+  });
+});
+
+describe('applyCameraRoll', () => {
+  it('替换上一帧 roll，而不是累积', () => {
+    const camera = { quaternion: new Quaternion() };
+    applyCameraRoll(camera, 0, 0.1, false);
+    const afterFirst = camera.quaternion.clone();
+    applyCameraRoll(camera, 0.1, 0.1, false);
+    expect(camera.quaternion.angleTo(afterFirst)).toBeCloseTo(0, 6);
+  });
+
+  it('鼠标改过朝向时跳过移除，避免重复抵消', () => {
+    const camera = { quaternion: new Quaternion() };
+    applyCameraRoll(camera, 0.1, 0.2, true);
+    const axis = new Vector3(0, 0, 1);
+    const expected = new Quaternion().setFromAxisAngle(axis, 0.2);
+    expect(camera.quaternion.angleTo(expected)).toBeCloseTo(0, 6);
+  });
+});
