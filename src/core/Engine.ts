@@ -8,14 +8,15 @@ import {
   Timer,
   Vector3,
   WebGLRenderer,
-  type FogExp2,
 } from 'three';
 import type { Sky } from 'three/addons/objects/Sky.js';
 import { cameraConfig, renderConfig } from '../config';
 import { createFog } from '../render/fog';
-import { applyLighting, type SkyUniformsLike } from '../render/lighting';
+import { applyLighting, type FogLike, type SkyUniformsLike } from '../render/lighting';
+import { createPostprocessing } from '../render/postprocessing';
 import { createSeaOfClouds } from '../render/seaOfClouds';
-import { createSky } from '../render/sky';
+import { createSky, disposeSky } from '../render/sky';
+import { createStars } from '../render/stars';
 import {
   createDayCycle,
   createDayLightingState,
@@ -39,13 +40,13 @@ export class Engine {
     renderConfig.dayCycle.startTime,
   );
   private readonly lightingState = createDayLightingState();
-  // 星空与后处理在后续任务实现，这里先占位。
-  private readonly starsStub = { setOpacity: (): void => {} };
-  private readonly bloomStub = { setBloomStrength: (): void => {} };
+  private readonly stars = createStars();
+  private readonly postprocessing: ReturnType<typeof createPostprocessing>;
   private readonly onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.postprocessing.setSize(window.innerWidth, window.innerHeight);
   };
 
   constructor(container: HTMLElement) {
@@ -70,6 +71,9 @@ export class Engine {
       cameraConfig.near,
       cameraConfig.far,
     );
+
+    this.postprocessing = createPostprocessing(this.renderer, this.scene, this.camera);
+    this.scene.add(this.stars.mesh);
 
     this.sun = new DirectionalLight(
       renderConfig.sunLight.color,
@@ -110,20 +114,30 @@ export class Engine {
         skyUniforms: this.sky.material.uniforms as unknown as SkyUniformsLike,
         sun: this.sun,
         hemi: this.hemi,
-        fog: this.scene.fog as FogExp2,
+        fog: this.scene.fog as FogLike,
         clouds: this.clouds,
-        stars: this.starsStub,
-        postprocessing: this.bloomStub,
+        stars: this.stars,
+        postprocessing: this.postprocessing,
         renderer: this.renderer,
       });
+      this.sunDirection.copy(this.lightingState.sunDirection);
       this.clouds.update(this.timer.getElapsed(), this.camera.position.x, this.camera.position.z);
-      this.renderer.render(this.scene, this.camera);
+      this.stars.update(this.camera.position, this.timer.getElapsed());
+
+      if (renderConfig.postprocessing.enabled) {
+        this.postprocessing.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
     });
   }
 
   dispose(): void {
     this.renderer.setAnimationLoop(null);
     this.timer.disconnect();
+    this.stars.dispose();
+    this.postprocessing.dispose();
+    disposeSky(this.sky);
     this.clouds.dispose();
     window.removeEventListener('resize', this.onResize);
     this.renderer.dispose();
