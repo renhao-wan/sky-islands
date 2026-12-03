@@ -7,6 +7,26 @@ export const worldConfig = {
   amplitude: 45,
   noiseScale: 0.012,
   segments: 128,
+
+  // W2
+  amplitudeBase: 45,
+  cellSize: 200,
+  islandChance: 0.55,
+  radiusMin: 60,
+  radiusMax: 140,
+  heightScaleMin: 0.6,
+  heightScaleMax: 1.4,
+  activateRange: 1500,
+  deactivateRange: 2000,
+  scheduleInterval: 0.2,
+  lodDistances: {
+    lod0To1: 500,
+    lod1To0: 450,
+    lod1To2: 1100,
+    lod2To1: 990,
+  },
+  fadeStart: 1300,
+  fadeEnd: 1500,
 };
 
 export const terrainConfig = {
@@ -27,6 +47,7 @@ export const playerConfig = {
   damping: 0.98,
   clearance: 2,
   startOffsetY: 60,
+  spawnOffsetY: 60,
 };
 
 export const cameraConfig = {
