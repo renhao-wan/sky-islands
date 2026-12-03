@@ -92,6 +92,8 @@ const fragmentShader = `
     float alpha = cloud * uOpacity * edge;
     if (alpha < 0.01) discard;
     gl_FragColor = vec4(color, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 

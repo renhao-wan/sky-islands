@@ -76,11 +76,11 @@ export class Engine {
     this.timer.connect(document);
     this.renderer.setAnimationLoop((time) => {
       this.timer.update(time);
-      this.clouds.update(this.timer.getElapsed(), this.camera.position.x, this.camera.position.z);
       const dt = Math.min(this.timer.getDelta(), 0.1);
       for (const fn of this.updaters) {
         fn(dt);
       }
+      this.clouds.update(this.timer.getElapsed(), this.camera.position.x, this.camera.position.z);
       this.renderer.render(this.scene, this.camera);
     });
   }
