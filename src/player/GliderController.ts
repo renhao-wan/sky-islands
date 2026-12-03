@@ -1,13 +1,14 @@
 import { Vector3, type Camera } from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-import { playerConfig, worldConfig } from '../config';
-import { isInsideIsland, sampleHeight } from '../world/heightfield';
+import { playerConfig } from '../config';
+import type { World } from '../world/World';
 import { integrateVelocity, resolveCollision } from './physics';
 
 export class GliderController {
   readonly controls: PointerLockControls;
 
   private readonly camera: Camera;
+  private readonly world: World;
   private readonly keys = new Set<string>();
   private readonly velocity = new Vector3();
   private readonly forward = new Vector3();
@@ -20,16 +21,19 @@ export class GliderController {
     this.keys.delete(event.code);
   };
 
-  constructor(camera: Camera, domElement: HTMLElement) {
+  constructor(
+    camera: Camera,
+    domElement: HTMLElement,
+    world: World,
+    spawn: Vector3,
+    lookTarget: Vector3,
+  ) {
     this.camera = camera;
+    this.world = world;
     this.controls = new PointerLockControls(camera, domElement);
 
-    this.controls.object.position.set(
-      worldConfig.center.x,
-      worldConfig.amplitude + playerConfig.startOffsetY,
-      worldConfig.center.z + 240,
-    );
-    camera.lookAt(worldConfig.center.x, 0, worldConfig.center.z);
+    this.controls.object.position.copy(spawn);
+    camera.lookAt(lookTarget);
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
@@ -73,16 +77,24 @@ export class GliderController {
       this.move.y -= playerConfig.verticalAccel;
     }
 
+    const previousGround = this.world.sampleGround(this.position.x, this.position.z);
     const prevY = this.position.y;
-    const prevGround = sampleHeight(this.position.x, this.position.z);
 
     integrateVelocity(this.velocity, this.move, playerConfig.damping, dt);
     this.position.addScaledVector(this.velocity, dt);
 
-    if (isInsideIsland(this.position.x, this.position.z)) {
-      const ground = sampleHeight(this.position.x, this.position.z);
-      const fromAbove = prevY >= prevGround + playerConfig.clearance;
-      resolveCollision(this.position, this.velocity, ground, playerConfig.clearance, fromAbove);
+    const ground = this.world.sampleGround(this.position.x, this.position.z);
+    if (ground) {
+      const fromAbove =
+        previousGround === null ||
+        prevY >= previousGround.height + playerConfig.clearance;
+      resolveCollision(
+        this.position,
+        this.velocity,
+        ground.height,
+        playerConfig.clearance,
+        fromAbove,
+      );
     }
   }
 

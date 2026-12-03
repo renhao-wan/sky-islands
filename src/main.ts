@@ -1,7 +1,7 @@
 import { Engine } from './core/Engine';
 import { GliderController } from './player/GliderController';
 import { setupStartScreen } from './ui/startScreen';
-import { createIslandMesh } from './world/IslandChunk';
+import { World } from './world/World';
 
 const app = document.getElementById('app');
 if (!app) {
@@ -9,10 +9,22 @@ if (!app) {
 }
 
 const engine = new Engine(app);
-engine.scene.add(createIslandMesh());
+const world = new World(engine.scene);
+const spawn = world.spawnPoint();
+const lookTarget = world.spawnLookTarget();
+world.update(0.25, spawn);
 
-const controller = new GliderController(engine.camera, engine.renderer.domElement);
-engine.onUpdate((dt) => controller.update(dt));
+const controller = new GliderController(
+  engine.camera,
+  engine.renderer.domElement,
+  world,
+  spawn,
+  lookTarget,
+);
+engine.onUpdate((dt) => {
+  controller.update(dt);
+  world.update(dt, controller.position);
+});
 
 setupStartScreen(controller);
 engine.start();
