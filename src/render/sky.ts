@@ -19,12 +19,16 @@ export function createSky(): SkyRig {
     rayleigh: { value: number };
     mieCoefficient: { value: number };
     mieDirectionalG: { value: number };
+    cloudCoverage: { value: number };
+    showSunDisc: { value: number };
     sunPosition: { value: Vector3 };
   };
   uniforms.turbidity.value = renderConfig.sky.turbidity;
   uniforms.rayleigh.value = renderConfig.sky.rayleigh;
   uniforms.mieCoefficient.value = renderConfig.sky.mieCoefficient;
   uniforms.mieDirectionalG.value = renderConfig.sky.mieDirectionalG;
+  uniforms.cloudCoverage.value = renderConfig.sky.cloudCoverage;
+  uniforms.showSunDisc.value = renderConfig.sky.showSunDisc;
   uniforms.sunPosition.value.copy(sunDirection);
 
   return { mesh: sky, sunDirection };

@@ -8,7 +8,7 @@ import {
   setIslandOpacity,
   type IslandInstance,
 } from './IslandChunk';
-import { lodForDistance, lodOpacity, selectLod } from './lod';
+import { lodForDistance, lodOpacity, selectLod, type LodLevel } from './lod';
 import { createScatterForIsland } from './scatter';
 import { playerConfig, renderConfig, worldConfig } from '../config';
 
@@ -22,6 +22,12 @@ export function shouldActivate(distance: number): boolean {
 
 export function shouldDeactivate(distance: number): boolean {
   return distance > worldConfig.deactivateRange;
+}
+
+// 树石只在细网格上挂载：LOD 的 1100/990 迟滞同时提供了挂载/卸载的迟滞，
+// 避免在阈值附近抖动反复重建实例，也避免树石按解析高度落在 32 段粗网格上。
+export function shouldScatter(distance: number, lod: LodLevel): boolean {
+  return distance <= renderConfig.scatter.maxDistance && lod < 2;
 }
 
 export class World {
@@ -49,7 +55,7 @@ export class World {
       if (nextLod !== instance.lod) {
         setIslandLod(instance, nextLod);
       }
-      const wantsScatter = distance <= renderConfig.scatter.maxDistance;
+      const wantsScatter = shouldScatter(distance, instance.lod);
       if (wantsScatter && !instance.scatter) {
         instance.scatter = createScatterForIsland(instance.spec);
         instance.mesh.add(instance.scatter.group);

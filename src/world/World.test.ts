@@ -1,7 +1,7 @@
 import { Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { islandSpecForCell } from './cellHash';
-import { World, cellKey, shouldActivate, shouldDeactivate } from './World';
+import { World, cellKey, shouldActivate, shouldDeactivate, shouldScatter } from './World';
 
 describe('cellKey', () => {
   it('相同坐标相同 key', () => {
@@ -100,5 +100,13 @@ describe('World', () => {
     expect(shouldActivate(1501)).toBe(false);
     expect(shouldDeactivate(2000)).toBe(false);
     expect(shouldDeactivate(2001)).toBe(true);
+  });
+
+  it('shouldScatter 只在细网格上挂载树石', () => {
+    expect(shouldScatter(1100, 1)).toBe(true);
+    expect(shouldScatter(1101, 1)).toBe(false);
+    // 990–1100 仍处于 LOD2（迟滞区），粗网格上不挂树石
+    expect(shouldScatter(1050, 2)).toBe(false);
+    expect(shouldScatter(990, 1)).toBe(true);
   });
 });
