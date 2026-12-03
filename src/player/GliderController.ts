@@ -2,6 +2,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { playerConfig } from '../config';
 import type { World } from '../world/World';
+import { applyCloudFloor } from './cloudFloor';
 import { integrateVelocity, resolveCollision } from './physics';
 import { applyCameraRoll, dampFactor, speedFov, targetRoll } from './speed';
 
@@ -45,6 +46,10 @@ export class GliderController {
 
   get position(): Vector3 {
     return this.controls.object.position;
+  }
+
+  get speed(): number {
+    return Math.hypot(this.velocity.x, this.velocity.z);
   }
 
   get isLocked(): boolean {
@@ -109,7 +114,9 @@ export class GliderController {
       );
     }
 
-    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    applyCloudFloor(this.position, this.velocity, dt);
+
+    const speed = this.speed;
     const sideSpeed = this.velocity.dot(this.right);
     const frame = dampFactor(dt, 6);
 

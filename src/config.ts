@@ -53,6 +53,31 @@ export const playerConfig = {
   roll: { maxRoll: (8 * Math.PI) / 180, speedForMaxRoll: 18 },
 };
 
+export const cloudFloorConfig = {
+  topY: -115,
+  influenceHeight: 40,
+  pushAccel: 220,
+  horizontalDamping: 0.98,
+};
+
+export const lighthouseConfig = {
+  countMin: 5,
+  countMax: 7,
+  minDistance: 400,
+  maxDistance: 1200,
+  scanRadiusInCells: 3,
+  fallbackScanRadiusInCells: 5,
+  igniteRadius: 30,
+  igniteHeight: 60,
+  towerHeight: 18,
+  beamHeight: 300,
+  beamRadius: 5,
+  particleCount: 120,
+  particleLife: 1.5,
+  completionSeconds: 4,
+  cloudDissolveRadius: 6000,
+};
+
 export const renderConfig = {
   sunDirection: { x: -0.55, y: 0.55, z: 0.35 },
   sky: {
