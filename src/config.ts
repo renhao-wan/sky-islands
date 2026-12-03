@@ -91,5 +91,11 @@ export const renderConfig = {
     maxElevationDeg: 65,
     startTime: 0,
   },
+  stars: {
+    count: 1200,
+    radius: 2500,
+    color: '#dfe8ff' as ColorRepresentation,
+    twinkleSpeed: 1.5,
+  },
   // stars 与 postprocessing 在后续任务中追加
 };
