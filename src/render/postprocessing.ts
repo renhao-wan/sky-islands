@@ -7,6 +7,7 @@ import {
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { renderConfig } from '../config';
 
 export function bloomStrengthChanged(current: number, next: number): boolean {
@@ -35,6 +36,9 @@ export function createPostprocessing(
   );
   composer.addPass(bloom);
 
+  const output = new OutputPass();
+  composer.addPass(output);
+
   return {
     render(): void {
       composer.render();
@@ -49,6 +53,7 @@ export function createPostprocessing(
     },
     dispose(): void {
       bloom.dispose();
+      output.dispose();
       composer.dispose();
     },
   };
