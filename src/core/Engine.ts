@@ -6,13 +6,17 @@ import {
   Scene,
   SRGBColorSpace,
   Timer,
-  Vector3,
   WebGLRenderer,
 } from 'three';
 import type { Sky } from 'three/addons/objects/Sky.js';
 import { cameraConfig, renderConfig } from '../config';
 import { createFog } from '../render/fog';
-import { applyLighting, type FogLike, type SkyUniformsLike } from '../render/lighting';
+import {
+  applyLighting,
+  SUN_DISTANCE,
+  type FogLike,
+  type SkyUniformsLike,
+} from '../render/lighting';
 import { createPostprocessing } from '../render/postprocessing';
 import { createSeaOfClouds } from '../render/seaOfClouds';
 import { createSky, disposeSky } from '../render/sky';
@@ -27,7 +31,6 @@ export class Engine {
   readonly renderer: WebGLRenderer;
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
-  readonly sunDirection: Vector3;
 
   private readonly timer = new Timer();
   private readonly clouds = createSeaOfClouds();
@@ -62,7 +65,6 @@ export class Engine {
     this.sky = sky;
     this.scene.add(this.sky);
     this.scene.add(this.clouds.mesh);
-    this.sunDirection = sunDirection;
     this.scene.fog = createFog();
 
     this.camera = new PerspectiveCamera(
@@ -79,7 +81,7 @@ export class Engine {
       renderConfig.sunLight.color,
       renderConfig.sunLight.intensity,
     );
-    this.sun.position.copy(this.sunDirection).multiplyScalar(500);
+    this.sun.position.copy(sunDirection).multiplyScalar(SUN_DISTANCE);
     this.scene.add(this.sun);
 
     this.hemi = new HemisphereLight(
@@ -120,7 +122,6 @@ export class Engine {
         postprocessing: this.postprocessing,
         renderer: this.renderer,
       });
-      this.sunDirection.copy(this.lightingState.sunDirection);
       this.clouds.update(this.timer.getElapsed(), this.camera.position.x, this.camera.position.z);
       this.stars.update(this.camera.position, this.timer.getElapsed());
 

@@ -45,7 +45,7 @@ export interface LightingTargets {
   renderer: { toneMappingExposure: number };
 }
 
-const SUN_DISTANCE = 500;
+export const SUN_DISTANCE = 500;
 const EXPOSURE_EPSILON = 0.005;
 
 export function applyLighting(
