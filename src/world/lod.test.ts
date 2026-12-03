@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOD_SEGMENTS, lodOpacity, selectLod, type LodLevel } from './lod';
+import { LOD_SEGMENTS, lodForDistance, lodOpacity, selectLod, type LodLevel } from './lod';
 
 const distances = {
   lod0To1: 500,
@@ -38,6 +38,15 @@ describe('selectLod', () => {
     expect(step(1, 470)).toBe(1);
     expect(step(1, 1050)).toBe(1);
     expect(step(2, 1050)).toBe(2);
+  });
+});
+
+describe('lodForDistance', () => {
+  it('按距离返回初始档位', () => {
+    expect(lodForDistance(500)).toBe(0);
+    expect(lodForDistance(501)).toBe(1);
+    expect(lodForDistance(1100)).toBe(1);
+    expect(lodForDistance(1101)).toBe(2);
   });
 });
 

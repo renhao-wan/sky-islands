@@ -42,6 +42,16 @@ describe('createHeightSampler', () => {
     );
   });
 
+  it('相同参数不同 seed 产生不同地形', () => {
+    if (!spec) return;
+    const twin = { ...spec, seed: spec.seed ^ 0x9e3779b9 };
+    const a = createHeightSampler(spec);
+    const b = createHeightSampler(twin);
+    const x = spec.centerX + 10;
+    const z = spec.centerZ + 10;
+    expect(a(x, z)).not.toBe(b(x, z));
+  });
+
   it('不同岛屿产生不同地形', () => {
     const other = islandSpecForCell(1, 0);
     expect(other).not.toBeNull();

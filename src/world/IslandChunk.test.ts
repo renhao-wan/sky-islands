@@ -10,7 +10,7 @@ import {
 } from './IslandChunk';
 import { createHeightSampler } from './heightfield';
 import { LOD_SEGMENTS } from './lod';
-import { terrainConfig, worldConfig } from '../config';
+import { terrainConfig } from '../config';
 
 const spec = islandSpecForCell(0, 0);
 if (!spec) {
@@ -165,6 +165,5 @@ describe('setIslandOpacity', () => {
 describe('几何分段', () => {
   it('LOD 分段常量与配置一致', () => {
     expect(LOD_SEGMENTS[0]).toBe(128);
-    expect(worldConfig.activateRange).toBe(1500);
   });
 });

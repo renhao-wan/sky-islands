@@ -8,11 +8,19 @@ import {
   setIslandOpacity,
   type IslandInstance,
 } from './IslandChunk';
-import { lodOpacity, selectLod } from './lod';
+import { lodForDistance, lodOpacity, selectLod } from './lod';
 import { playerConfig, worldConfig } from '../config';
 
 export function cellKey(cellX: number, cellZ: number): string {
   return `${cellX},${cellZ}`;
+}
+
+export function shouldActivate(distance: number): boolean {
+  return distance <= worldConfig.activateRange;
+}
+
+export function shouldDeactivate(distance: number): boolean {
+  return distance > worldConfig.deactivateRange;
 }
 
 export class World {
@@ -117,8 +125,9 @@ export class World {
         spec.centerX - playerPosition.x,
         spec.centerZ - playerPosition.z,
       );
-      if (distance <= worldConfig.activateRange) {
-        const instance = createIslandInstance(spec);
+      if (shouldActivate(distance)) {
+        const initialLod = lodForDistance(distance);
+        const instance = createIslandInstance(spec, initialLod);
         instance.mesh.position.set(spec.centerX, 0, spec.centerZ);
         this.root.add(instance.mesh);
         this.instances.set(key, instance);
@@ -130,7 +139,7 @@ export class World {
         instance.spec.centerX - playerPosition.x,
         instance.spec.centerZ - playerPosition.z,
       );
-      if (distance > worldConfig.deactivateRange) {
+      if (shouldDeactivate(distance)) {
         disposeIsland(instance);
         this.instances.delete(key);
       }

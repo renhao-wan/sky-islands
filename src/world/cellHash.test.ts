@@ -7,6 +7,23 @@ describe('cellSeed', () => {
     expect(cellSeed(3, -7)).toBe(cellSeed(3, -7));
     expect(cellSeed(3, -7)).not.toBe(cellSeed(-7, 3));
   });
+
+  it('黄金锚点：cellSeed(0, 0) 固定值', () => {
+    expect(cellSeed(0, 0)).toBe(3863498805);
+  });
+
+  it('[-20,20]² 内 1681 个种子互不碰撞', () => {
+    const seeds = new Set<number>();
+    let total = 0;
+    for (let cz = -20; cz <= 20; cz++) {
+      for (let cx = -20; cx <= 20; cx++) {
+        total++;
+        seeds.add(cellSeed(cx, cz));
+      }
+    }
+    expect(total).toBe(1681);
+    expect(seeds.size).toBe(1681);
+  });
 });
 
 describe('islandSpecForCell', () => {
@@ -15,16 +32,25 @@ describe('islandSpecForCell', () => {
   });
 
   it('同一 cell 返回相同参数', () => {
-    const a = islandSpecForCell(4, 5);
-    const b = islandSpecForCell(4, 5);
-    expect(a).toEqual(b);
+    const a = islandSpecForCell(1, 0);
+    const b = islandSpecForCell(1, 0);
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    if (!a || !b) return;
+    expect(a.seed).toBe(b.seed);
+    expect(a.radius).toBe(b.radius);
+    expect(a.amplitude).toBe(b.amplitude);
+    expect(a.centerX).toBe(b.centerX);
+    expect(a.centerZ).toBe(b.centerZ);
   });
 
   it('存在的岛参数落在配置范围内', () => {
+    let checked = 0;
     for (let cz = -10; cz <= 10; cz++) {
       for (let cx = -10; cx <= 10; cx++) {
         const spec = islandSpecForCell(cx, cz);
         if (!spec) continue;
+        checked++;
         expect(spec.radius).toBeGreaterThanOrEqual(worldConfig.radiusMin);
         expect(spec.radius).toBeLessThanOrEqual(worldConfig.radiusMax);
         expect(spec.amplitude).toBeGreaterThanOrEqual(
@@ -35,6 +61,7 @@ describe('islandSpecForCell', () => {
         );
       }
     }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('近邻 cell 的生成率在 45%–65% 之间', () => {

@@ -19,7 +19,10 @@ export interface Cell {
 export function cellSeed(cellX: number, cellZ: number): number {
   let h = worldConfig.seed | 0;
   h = Math.imul(h ^ cellX, 0x85ebca6b);
+  h ^= h >>> 15;
   h = Math.imul(h ^ cellZ, 0xc2b2ae35);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0x27d4eb2f);
   h ^= h >>> 16;
   return h >>> 0;
 }

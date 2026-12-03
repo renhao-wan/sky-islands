@@ -176,7 +176,7 @@ function buildSkirtGeometry(
   return geometry;
 }
 
-export function createIslandInstance(spec: IslandSpec): IslandInstance {
+export function createIslandInstance(spec: IslandSpec, initialLod: LodLevel = 2): IslandInstance {
   const sampler = createHeightSampler(spec);
   const material = new MeshStandardMaterial({
     vertexColors: true,
@@ -185,9 +185,10 @@ export function createIslandInstance(spec: IslandSpec): IslandInstance {
     metalness: 0,
   });
 
-  const initialLod: LodLevel = 2;
   const geometry = buildIslandGeometry(spec, LOD_SEGMENTS[initialLod]);
   const mesh = new Mesh(geometry, material);
+  const geometries: Array<BufferGeometry | null> = [null, null, null];
+  geometries[initialLod] = geometry;
 
   return {
     spec,
@@ -195,7 +196,7 @@ export function createIslandInstance(spec: IslandSpec): IslandInstance {
     mesh,
     material,
     lod: initialLod,
-    geometries: [null, null, geometry],
+    geometries,
   };
 }
 
@@ -218,6 +219,7 @@ export function setIslandOpacity(instance: IslandInstance, opacity: number): voi
     return;
   }
   material.opacity = opacity;
+  instance.mesh.visible = opacity > 0;
   const transparent = opacity < 1;
   if (material.transparent !== transparent) {
     material.transparent = transparent;

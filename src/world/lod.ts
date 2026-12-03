@@ -25,6 +25,12 @@ export function selectLod(distance: number, current: LodLevel, d: LodDistances):
   return distance < d.lod2To1 ? 1 : 2;
 }
 
+export function lodForDistance(distance: number): LodLevel {
+  if (distance > 1100) return 2;
+  if (distance > 500) return 1;
+  return 0;
+}
+
 export function lodOpacity(distance: number, fadeStart: number, fadeEnd: number): number {
   if (distance <= fadeStart) {
     return 1;
