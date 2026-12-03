@@ -30,8 +30,17 @@ describe('World', () => {
     const scene = new Scene();
     const world = new World(scene);
     world.update(0.25, new Vector3(0, 100, 0));
+    const center = world.spawnLookTarget();
+    expect(world.sampleGround(center.x, center.z)).not.toBeNull();
+    world.dispose();
+  });
+
+  it('出生点位于出生岛外侧上方', () => {
+    const scene = new Scene();
+    const world = new World(scene);
+    world.update(0.25, new Vector3(0, 100, 0));
     const spawn = world.spawnPoint();
-    expect(world.sampleGround(spawn.x, spawn.z)).not.toBeNull();
+    expect(world.sampleGround(spawn.x, spawn.z)).toBeNull();
     world.dispose();
   });
 

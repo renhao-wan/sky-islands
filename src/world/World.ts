@@ -72,7 +72,7 @@ export class World {
     return new Vector3(
       spec.centerX,
       sampler(spec.centerX, spec.centerZ) + playerConfig.spawnOffsetY,
-      spec.centerZ + spec.radius * 0.8,
+      spec.centerZ + spec.radius * 1.6,
     );
   }
 

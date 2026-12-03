@@ -47,7 +47,7 @@ export const playerConfig = {
   damping: 0.98,
   clearance: 2,
   startOffsetY: 60,
-  spawnOffsetY: 60,
+  spawnOffsetY: 100,
 };
 
 export const cameraConfig = {
