@@ -113,7 +113,7 @@ height   = fbm(x * 0.012, z * 0.012) * mask * amplitude
 
 - 平面尺寸 `2 × radius`，分段 `128 × 128`，旋转到水平面（`rotateX(-π/2)`）。
 - 逐顶点调用 `sampleHeight` 设置 Y。
-- 顶点色按归一化高度分层，阈值与颜色：
+- 顶点色按归一化高度分层，归一化分母取网格实际最高点 `maxY`（先采样一遍求值），确保四层地貌都能出现；阈值与颜色：
 
 | 区间（归一化高度） | 地貌 | 颜色 |
 |---|---|---|
@@ -154,13 +154,17 @@ position += velocity * dt
 
 - 因为 W/S 沿视线方向（含俯仰），低头加速、抬头减速的「俯冲/拉升」手感自然产生。
 - 相机 FOV 固定 60（速度 FOV 变化留到 W5）。
-- 暴露 `position`、`velocity`、`getDirection()`、`lock()`、`isLocked`。
+- 初始出生点约 `(0, amplitude + 60, center.z + 240)`，朝向岛心，保证首屏能看到全岛。
+- 暴露 `position`、`lock()`、`isLocked`；视角方向通过 `controls` 访问。
 
 ### 5.5 碰撞 `player/collision.ts`
 
 **职责**：把玩家限制在地表之上。
 
 - 每帧调用 `sampleHeight(position.x, position.z)`。
+- 仅在岛体投影范围内（`isInsideIsland`，水平距离 ≤ `radius`）执行碰撞。
+- 记录上一帧的 `prevY` 与 `prevGround`；只有上一帧位于地表上方时（`prevY >= prevGround + clearance`）才夹持，避免从岛下方进入时被瞬移抬到山顶。
+- 岛外不做碰撞，允许玩家下探到岛体下方观察裙边。
 - `minY = height + clearance`（clearance = 2）。
 - 若 `position.y < minY`：`position.y = minY`，若竖直速度 < 0 则清零。
 - 不处理水平方向的阻挡，只要不穿入山体即可。
@@ -173,7 +177,7 @@ position += velocity * dt
 - `toneMapping = ACESFilmicToneMapping`，`outputColorSpace = SRGBColorSpace`。
 - 相机 `PerspectiveCamera(60, aspect, 0.1, 4000)`。
 - 场景背景色 `#bfd8e8`（淡蓝）。
-- 光照：`DirectionalLight`（白色，强度 1.2，方向约 `(−1, 2, 1)` 归一化）+ `HemisphereLight`（天 `#d7ecff`、地 `#6b5a45`，强度 0.6）。
+- 光照：`DirectionalLight`（白色，强度 1.2，方向约 `(−1, 2, 1)` 归一化）+ `HemisphereLight`（天 `#d7ecff`、地 `#c8b8a0`，强度 1.3）。地面反射色与强度经浏览器验收调亮，用于照亮朝下的岛底裙边；朝上的地形只取天空色，不受影响。
 - `resize` 监听更新相机纵横比与渲染尺寸。
 - 主循环接收 `dt`，依次调用控制更新、碰撞、渲染。W1 不引入 `Clock.ts` 之外的额外抽象，`Engine` 内用 `THREE.Clock` 计算 delta 即可。
 
@@ -184,6 +188,7 @@ position += velocity * dt
 - 全屏 HTML 遮罩，标题「浮空群岛」+ 副标题「点击开始飞行」。
 - 点击后调用 `controls.lock()` 并隐藏遮罩。
 - 监听 `unlock` 事件（Esc 退出时）重新显示遮罩。
+- 监听 `pointerlockerror`，在遮罩内显示「无法锁定鼠标，请再点一次或检查浏览器权限」，点击时清空提示。
 - 纯 DOM + CSS，不引入 UI 框架。
 
 ### 5.8 参数配置 `config.ts`
@@ -215,7 +220,7 @@ position += velocity * dt
 1. `npm run dev` 打开即看到一座浮岛，点击后鼠标锁定、可自由飞行。
 2. WASD 平移、空格/Shift 升降，移动有惯性；低头前进会加速，抬头会减速。
 3. 地形四层颜色清晰可辨，棱面感明显，岛底裙边可见。
-4. 俯冲向山体时被地表挡住，不会穿模。
+4. 俯冲向山体时被地表挡住，不会穿模；飞出岛体投影后可下探到岛体下方观察裙边。
 5. `npm run build` 与 `npx tsc --noEmit` 均无错误。
 6. 推送 `main` 后 GitHub Pages 链接可直接打开，无白屏。
 
