@@ -1,5 +1,6 @@
 import { Engine } from './core/Engine';
 import { GliderController } from './player/GliderController';
+import { setupStartScreen } from './ui/startScreen';
 import { createIslandMesh } from './world/IslandChunk';
 
 const app = document.getElementById('app');
@@ -13,9 +14,5 @@ engine.scene.add(createIslandMesh());
 const controller = new GliderController(engine.camera, engine.renderer.domElement);
 engine.onUpdate((dt) => controller.update(dt));
 
+setupStartScreen(controller);
 engine.start();
-
-// Task 8 会替换为 setupStartScreen
-const startScreen = document.getElementById('start-screen');
-startScreen?.addEventListener('click', () => controller.lock());
-controller.controls.addEventListener('lock', () => startScreen?.classList.add('hidden'));
