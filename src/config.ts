@@ -41,6 +41,6 @@ export const lightingConfig = {
   sunIntensity: 1.2,
   sunDirection: { x: -1, y: 2, z: 1 },
   hemiSky: '#d7ecff' as ColorRepresentation,
-  hemiGround: '#6b5a45' as ColorRepresentation,
-  hemiIntensity: 0.6,
+  hemiGround: '#8a7a63' as ColorRepresentation,
+  hemiIntensity: 1.0,
 };
