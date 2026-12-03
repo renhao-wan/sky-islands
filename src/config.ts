@@ -86,4 +86,10 @@ export const renderConfig = {
     minScale: 0.6,
     maxScale: 1.4,
   },
+  dayCycle: {
+    cycleSeconds: 240,
+    maxElevationDeg: 65,
+    startTime: 0,
+  },
+  // stars 与 postprocessing 在后续任务中追加
 };
