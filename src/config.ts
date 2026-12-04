@@ -1,4 +1,5 @@
 import type { ColorRepresentation } from 'three';
+import type { WeatherConfig } from './world/weather';
 
 export const worldConfig = {
   seed: 20261203,
@@ -147,6 +148,39 @@ export const lighthouseConfig = {
   completionSeconds: 4,
   cloudDissolveRadius: 6000,
 };
+
+export const weatherConfig = {
+  // 每阶段 210 秒，最后 25 秒与下一阶段交叉淡化。
+  phaseSeconds: 210,
+  transitionSeconds: 25,
+  // 风向缓慢旋转，约 13 分钟转一圈。
+  windDirectionRate: 0.008,
+  windSpeed: { clear: 3, rain: 11, fog: 2, snow: 8, storm: 26 },
+  turbulence: { clear: 0, rain: 0.25, fog: 0.08, snow: 0.35, storm: 0.9 },
+  sinkBoost: { clear: 0, rain: 0.8, fog: 0.2, snow: 1.1, storm: 2.2 },
+  fogDensity: { clear: 0.00035, rain: 0.0009, fog: 0.0028, snow: 0.0012, storm: 0.0014 },
+  precipitation: { clear: 'none', rain: 'rain', fog: 'none', snow: 'snow', storm: 'rain' },
+  // 220 m 起出现局部降雪，320 m 达到满强度。
+  snowAltitude: { start: 220, full: 320 },
+  hurricane: {
+    countMin: 3,
+    countMax: 5,
+    radiusMin: 170,
+    radiusMax: 240,
+    minDistanceFromSpawn: 400,
+    maxDistanceFromSpawn: 1200,
+    windMax: 16,
+    turbulence: 1,
+    rain: 1,
+  },
+  lightning: { intervalMin: 4, intervalMax: 9, flashSeconds: 0.12 },
+  // 所有天气叠加后的上限，保证可控。
+  maxWindSpeed: 30,
+  maxTurbulence: 1.4,
+  maxFogDensity: 0.003,
+  rainParticles: 1800,
+  snowParticles: 2500,
+} satisfies WeatherConfig;
 
 export const renderConfig = {
   sunDirection: { x: -0.55, y: 0.55, z: 0.35 },
