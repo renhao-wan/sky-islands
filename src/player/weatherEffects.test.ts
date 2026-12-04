@@ -43,11 +43,31 @@ describe('turbulenceOffset', () => {
   });
 
   it('强度为 1 时俯仰与坡度在预期幅度内', () => {
+    let anyPitch = false;
+    let anyBank = false;
     for (let i = 0; i < 200; i++) {
       const offset = turbulenceOffset(i * 0.05, 1);
       expect(Math.abs(offset.pitch)).toBeLessThanOrEqual(0.05 + 1e-9);
       expect(Math.abs(offset.bank)).toBeLessThanOrEqual(0.06 + 1e-9);
+      if (offset.pitch !== 0) {
+        anyPitch = true;
+      }
+      if (offset.bank !== 0) {
+        anyBank = true;
+      }
     }
+    expect(anyPitch).toBe(true);
+    expect(anyBank).toBe(true);
+    const sampleOffset = turbulenceOffset(1.7, 1);
+    expect(Math.abs(sampleOffset.pitch) + Math.abs(sampleOffset.bank)).toBeGreaterThan(
+      1e-4,
+    );
+    expect(sampleOffset.pitch).not.toBe(0);
+    expect(sampleOffset.bank).not.toBe(0);
+  });
+
+  it('偏移随时间变化，不是常量', () => {
+    expect(turbulenceOffset(0, 1).pitch).not.toBe(turbulenceOffset(5, 1).pitch);
   });
 
   it('随强度线性放大', () => {

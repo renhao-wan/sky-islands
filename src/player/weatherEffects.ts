@@ -30,11 +30,14 @@ export function turbulenceOffset(
   if (strength <= 0) {
     return { pitch: 0, bank: 0 };
   }
-  const s = Math.max(0, strength);
   return {
     pitch:
-      (Math.sin(time * 3.1) * 0.6 + Math.sin(time * 7.3 + 1.2) * 0.4) * 0.05 * s,
+      (Math.sin(time * 3.1) * 0.6 + Math.sin(time * 7.3 + 1.2) * 0.4) *
+      0.05 *
+      strength,
     bank:
-      (Math.sin(time * 4.7 + 0.5) * 0.6 + Math.sin(time * 9.1 + 2.1) * 0.4) * 0.06 * s,
+      (Math.sin(time * 4.7 + 0.5) * 0.6 + Math.sin(time * 9.1 + 2.1) * 0.4) *
+      0.06 *
+      strength,
   };
 }
