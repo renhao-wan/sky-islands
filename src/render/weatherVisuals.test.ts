@@ -24,4 +24,10 @@ describe('precipitationOffset', () => {
       3,
     );
   });
+
+  it('负时间仍落在盒子范围内', () => {
+    const value = precipitationOffset(0.4, -3, 55, 60);
+    expect(value).toBeGreaterThanOrEqual(-30);
+    expect(value).toBeLessThan(30);
+  });
 });

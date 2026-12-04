@@ -40,6 +40,7 @@ const RAIN_FALL = 55;
 const SNOW_BOX = 80;
 const SNOW_HEIGHT = 52;
 const SNOW_FALL = 2.4;
+const HURRICANE_VISIBLE_RANGE = 1600;
 
 export function createWeatherVisuals(
   scene: Scene,
@@ -100,7 +101,7 @@ export function createWeatherVisuals(
   for (const zone of zones) {
     const geometry = new CylinderGeometry(
       zone.radius,
-      zone.radius * 0.7,
+      zone.radius,
       420,
       20,
       1,
@@ -119,9 +120,13 @@ export function createWeatherVisuals(
     columns.push(column);
   }
 
+  let disposed = false;
   return {
     group: root,
     update(sample: WeatherSample, cameraPosition: Vector3, time: number): void {
+      if (disposed) {
+        return;
+      }
       particles.position.copy(cameraPosition);
 
       const isRain = sample.precipitation === 'rain' && sample.precipitationIntensity > 0.01;
@@ -174,12 +179,19 @@ export function createWeatherVisuals(
         snowAttribute.needsUpdate = true;
       }
 
-      // 飓风柱只在雨天（飓风带内一定是雨）显示，远处由雾自然淡化。
+      // 飓风柱按每根柱子到相机的水平距离单独显隐：远处由雾淡化，超过
+      // 1600 m 直接隐藏省渲染；晴天也能看到远处的云柱。
       for (const column of columns) {
-        column.visible = sample.hurricane > 0.02;
+        const dx = column.position.x - cameraPosition.x;
+        const dz = column.position.z - cameraPosition.z;
+        column.visible = Math.hypot(dx, dz) <= HURRICANE_VISIBLE_RANGE;
       }
     },
     dispose(): void {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
       scene.remove(root);
       rainGeometry.dispose();
       rainMaterial.dispose();
