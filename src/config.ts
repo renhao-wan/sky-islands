@@ -55,6 +55,15 @@ export const playerConfig = {
     thirdDistance: 12,
     thirdHeight: 4.5,
     modelOffsetY: -1.2,
+    // 第三人称相机与岛面之间保留的最小高度，防止贴山飞行时钻入地形。
+    cameraGroundMargin: 0.9,
+  },
+  collision: {
+    // 一帧内地形升高不超过该值视为顺坡爬升，超过则按侧壁撞回。
+    stepTolerance: 8,
+    pushMargin: 0.5,
+    // 低于岛顶这么多米以内才参与侧壁碰撞，更深处视为从岛底飞过。
+    pushDepth: 80,
   },
 };
 

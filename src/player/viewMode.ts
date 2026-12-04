@@ -36,3 +36,49 @@ export function thirdPersonCameraPosition(
     player.z - fz * offset.distance,
   );
 }
+
+export type GroundSampler = (x: number, z: number) => { height: number } | null;
+
+/**
+ * 第三人称相机沿「玩家 → 理想机位」的连线做地形采样，
+ * 遇到会埋进岛面的区段就把相机拉近，保证视线不被山体挡住。
+ * target 可以与 desired 是同一个向量。
+ */
+export function clampCameraToGround(
+  player: Vector3,
+  desired: Vector3,
+  sampleGround: GroundSampler,
+  margin: number,
+  target?: Vector3,
+): Vector3 {
+  const endX = desired.x;
+  const endY = desired.y;
+  const endZ = desired.z;
+  const out = target ?? desired.clone();
+  const steps = 12;
+  let safe = 1;
+
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const x = player.x + (endX - player.x) * t;
+    const y = player.y + (endY - player.y) * t;
+    const z = player.z + (endZ - player.z) * t;
+    const ground = sampleGround(x, z);
+    if (ground && y < ground.height + margin) {
+      safe = (i - 1) / steps;
+      break;
+    }
+  }
+
+  out.set(
+    player.x + (endX - player.x) * safe,
+    player.y + (endY - player.y) * safe,
+    player.z + (endZ - player.z) * safe,
+  );
+
+  const ground = sampleGround(out.x, out.z);
+  if (ground && out.y < ground.height + margin) {
+    out.y = ground.height + margin;
+  }
+  return out;
+}

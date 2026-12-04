@@ -4,9 +4,14 @@ import { playerConfig } from '../config';
 import type { World } from '../world/World';
 import { applyCloudFloor } from './cloudFloor';
 import type { GliderModel } from './gliderModel';
-import { integrateVelocity, resolveCollision } from './physics';
+import { integrateVelocity, resolveIslandCollision } from './physics';
 import { applyCameraRoll, dampFactor, speedFov, targetRoll } from './speed';
-import { nextViewMode, thirdPersonCameraPosition, type ViewMode } from './viewMode';
+import {
+  clampCameraToGround,
+  nextViewMode,
+  thirdPersonCameraPosition,
+  type ViewMode,
+} from './viewMode';
 
 export class GliderController {
   readonly controls: PointerLockControls;
@@ -118,22 +123,20 @@ export class GliderController {
     }
 
     const previousGround = this.world.sampleGround(this.position.x, this.position.z);
-    const prevY = this.position.y;
+    const previousY = this.position.y;
 
     integrateVelocity(this.velocity, this.move, playerConfig.damping, dt);
     this.position.addScaledVector(this.velocity, dt);
 
     const ground = this.world.sampleGround(this.position.x, this.position.z);
     if (ground) {
-      const fromAbove =
-        previousGround === null ||
-        prevY >= previousGround.height + playerConfig.clearance;
-      resolveCollision(
+      resolveIslandCollision(
         this.position,
         this.velocity,
-        ground.height,
-        playerConfig.clearance,
-        fromAbove,
+        previousGround,
+        previousY,
+        ground,
+        { ...playerConfig.collision, clearance: playerConfig.clearance },
       );
     }
 
@@ -170,6 +173,14 @@ export class GliderController {
           distance: playerConfig.view.thirdDistance,
           height: playerConfig.view.thirdHeight,
         },
+        this.camera.position,
+      );
+      // 相机只按高度场做近似遮挡：拉近到山体之前，避免镜头钻进岛里。
+      clampCameraToGround(
+        this.playerPosition,
+        this.camera.position,
+        (x, z) => this.world.sampleGround(x, z),
+        playerConfig.view.cameraGroundMargin,
         this.camera.position,
       );
     } else {

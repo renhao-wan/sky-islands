@@ -31,6 +31,13 @@ export function shouldScatter(distance: number, lod: LodLevel): boolean {
   return distance <= renderConfig.scatter.maxDistance && lod < 2;
 }
 
+export interface GroundHit {
+  height: number;
+  centerX: number;
+  centerZ: number;
+  contourRadius: number;
+}
+
 export class World {
   private readonly root = new Group();
   private readonly instances = new Map<string, IslandInstance>();
@@ -71,8 +78,8 @@ export class World {
     }
   }
 
-  sampleGround(x: number, z: number): { height: number } | null {
-    let best: number | null = null;
+  sampleGround(x: number, z: number): GroundHit | null {
+    let best: GroundHit | null = null;
     for (const instance of this.instances.values()) {
       const dx = x - instance.spec.centerX;
       const dz = z - instance.spec.centerZ;
@@ -83,11 +90,16 @@ export class World {
         continue;
       }
       const height = instance.sampler(x, z);
-      if (best === null || height > best) {
-        best = height;
+      if (best === null || height > best.height) {
+        best = {
+          height,
+          centerX: instance.spec.centerX,
+          centerZ: instance.spec.centerZ,
+          contourRadius,
+        };
       }
     }
-    return best === null ? null : { height: best };
+    return best;
   }
 
   spawnPoint(): Vector3 {

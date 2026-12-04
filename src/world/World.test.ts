@@ -32,7 +32,13 @@ describe('World', () => {
     const world = new World(scene);
     world.update(0.25, new Vector3(0, 100, 0));
     const center = world.spawnLookTarget();
-    expect(world.sampleGround(center.x, center.z)).not.toBeNull();
+    const ground = world.sampleGround(center.x, center.z);
+    expect(ground).not.toBeNull();
+    if (!ground) return;
+    // 碰撞与相机遮挡需要知道命中的是哪座岛及其轮廓半径。
+    expect(ground.centerX).toBeCloseTo(center.x, 5);
+    expect(ground.centerZ).toBeCloseTo(center.z, 5);
+    expect(ground.contourRadius).toBeGreaterThan(0);
     world.dispose();
   });
 

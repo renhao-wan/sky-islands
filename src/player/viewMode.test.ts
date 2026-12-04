@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { nextViewMode, thirdPersonCameraPosition } from './viewMode';
+import { clampCameraToGround, nextViewMode, thirdPersonCameraPosition } from './viewMode';
 
 describe('nextViewMode', () => {
   it('在第三人称与第一人称之间往返', () => {
@@ -47,5 +47,55 @@ describe('thirdPersonCameraPosition', () => {
       target,
     );
     expect(result).toBe(target);
+  });
+});
+
+describe('clampCameraToGround', () => {
+  it('没有遮挡时保持理想机位', () => {
+    const camera = clampCameraToGround(
+      new Vector3(0, 100, 0),
+      new Vector3(0, 104, 12),
+      () => null,
+      0.9,
+    );
+    expect(camera.x).toBeCloseTo(0, 5);
+    expect(camera.y).toBeCloseTo(104, 5);
+    expect(camera.z).toBeCloseTo(12, 5);
+  });
+
+  it('连线被山体挡住时把相机拉近', () => {
+    const groundAtWall = (_x: number, z: number) => (z >= 5 && z <= 7 ? { height: 20 } : null);
+    const camera = clampCameraToGround(
+      new Vector3(0, 10, 0),
+      new Vector3(0, 14, 12),
+      groundAtWall,
+      0.9,
+    );
+    expect(camera.z).toBeLessThan(7);
+    expect(camera.z).toBeGreaterThan(0);
+  });
+
+  it('目标与理想机位是同一向量时不会自我覆盖', () => {
+    const desired = new Vector3(0, 104, 12);
+    const camera = clampCameraToGround(
+      new Vector3(0, 100, 0),
+      desired,
+      () => null,
+      0.9,
+      desired,
+    );
+    expect(camera).toBe(desired);
+    expect(camera.y).toBeCloseTo(104, 5);
+    expect(camera.z).toBeCloseTo(12, 5);
+  });
+
+  it('落点仍在地面以下时抬到地面之上', () => {
+    const camera = clampCameraToGround(
+      new Vector3(0, 10, 0),
+      new Vector3(0, 8, 12),
+      () => ({ height: 10 }),
+      0.9,
+    );
+    expect(camera.y).toBeCloseTo(10.9, 5);
   });
 });
