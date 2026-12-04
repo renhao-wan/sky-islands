@@ -75,7 +75,8 @@ export const playerConfig = {
   groundAssist: { range: 26, strength: 0.85 },
   view: {
     thirdDistance: 12,
-    thirdHeight: 4.5,
+    // 相机沿自身 up 抬高的距离：玩家因此固定在画面中央偏下一点。
+    thirdHeight: 2,
     // 模型原点相对玩家位置：翼面在头顶，飞行员与 A 字架挂在下方。
     modelOffsetY: -0.2,
     // 第三人称相机与岛面之间保留的最小高度，防止贴山飞行时钻入地形。

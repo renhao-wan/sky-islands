@@ -32,7 +32,6 @@ export class GliderController {
   private readonly playerPosition = new Vector3();
   private readonly keys = new Set<string>();
   private readonly velocity = new Vector3();
-  private readonly forward = new Vector3();
   private readonly heading = new Vector3();
   private readonly anchor = new Vector3();
   private readonly desiredCamera = new Vector3();
@@ -239,16 +238,15 @@ export class GliderController {
   }
 
   // 物理位置始终是 playerPosition；相机只是它的观察者。
-  // 第三人称弹簧跟随机身，并按速度做一点前瞻；第一人称回到玩家眼睛位置。
+  // 第三人称沿视线反向做轨道式跟随，并按速度做一点前瞻；第一人称回到玩家眼睛位置。
   private updateView(dt = 0): void {
-    this.camera.getWorldDirection(this.forward);
     if (this.viewMode === 'third') {
       this.anchor.copy(this.playerPosition);
       this.anchor.x += this.velocity.x * playerConfig.view.lookAheadSeconds;
       this.anchor.z += this.velocity.z * playerConfig.view.lookAheadSeconds;
       thirdPersonCameraPosition(
         this.anchor,
-        this.forward,
+        this.camera.quaternion,
         {
           distance: playerConfig.view.thirdDistance,
           height: playerConfig.view.thirdHeight,

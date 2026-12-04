@@ -1,9 +1,11 @@
-import type { Vector3 } from 'three';
+import type { Quaternion, Vector3 } from 'three';
 
 export type ViewMode = 'first' | 'third';
 
 export interface ThirdPersonOffset {
+  /** 相机沿视线后退的距离。 */
   distance: number;
+  /** 相机沿自身上方向抬高的距离，决定玩家在画面中偏低多少。 */
   height: number;
 }
 
@@ -11,30 +13,22 @@ export function nextViewMode(mode: ViewMode): ViewMode {
   return mode === 'third' ? 'first' : 'third';
 }
 
-// 第三人称相机放在玩家身后上方。前向只取水平分量，
-// 避免向下俯冲时相机跟着钻到玩家脚下甚至地形里。
+/**
+ * 轨道式第三人称机位：沿相机视线反向后退，再沿相机自身 up 抬高一点。
+ * 位置由相机四元数反推，所以无论抬头还是低头，玩家在屏幕上的位置都固定，
+ * 不会因为视线转动而漂到画面底部甚至出画。
+ */
 export function thirdPersonCameraPosition(
   player: Vector3,
-  forward: Vector3,
+  cameraQuaternion: Quaternion,
   offset: ThirdPersonOffset,
   target?: Vector3,
 ): Vector3 {
   const out = target ?? player.clone();
-  let fx = forward.x;
-  let fz = forward.z;
-  const length = Math.hypot(fx, fz);
-  if (length < 1e-4) {
-    fx = 0;
-    fz = -1;
-  } else {
-    fx /= length;
-    fz /= length;
-  }
-  return out.set(
-    player.x - fx * offset.distance,
-    player.y + offset.height,
-    player.z - fz * offset.distance,
-  );
+  return out
+    .set(0, offset.height, offset.distance)
+    .applyQuaternion(cameraQuaternion)
+    .add(player);
 }
 
 export type GroundSampler = (x: number, z: number) => { height: number } | null;
