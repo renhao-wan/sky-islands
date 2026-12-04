@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type {
+  BufferGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  ShaderMaterial,
+} from 'three';
 import { createLighthouseVisual } from './lighthouseGeometry';
 
 describe('createLighthouseVisual', () => {
@@ -23,5 +29,17 @@ describe('createLighthouseVisual', () => {
     const visual = createLighthouseVisual();
     visual.dispose();
     expect(() => visual.dispose()).not.toThrow();
+  });
+
+  it('通关时灯室与光柱亮度提升到 1.6 倍', () => {
+    const visual = createLighthouseVisual();
+    visual.setLit(1);
+    visual.setCompletion(1);
+    const lamp = visual.group.children[2] as Mesh<BufferGeometry, MeshStandardMaterial>;
+    const beam = visual.group.children[4] as Mesh<BufferGeometry, ShaderMaterial>;
+    expect(lamp.material.emissiveIntensity).toBeCloseTo(12.8, 5);
+    expect(beam.material.uniforms.uOpacity.value as number).toBeCloseTo(0.448, 5);
+    expect(beam.scale.x).toBeCloseTo(1.6, 5);
+    visual.dispose();
   });
 });
