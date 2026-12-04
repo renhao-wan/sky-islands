@@ -32,6 +32,9 @@ export function createAudio(): GameAudio {
     if (context || disposed) {
       return context;
     }
+    if (typeof window === 'undefined') {
+      return null;
+    }
     const AudioCtor =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -93,24 +96,31 @@ export function createAudio(): GameAudio {
     oscillator.stop(now + duration + 0.05);
   };
 
-  const chord = (frequencies: number[], duration: number, peak: number): void => {
+  const chord = (
+    frequencies: number[],
+    fadeIn: number,
+    hold: number,
+    decay: number,
+    peak: number,
+  ): void => {
     if (!context || !master) {
       return;
     }
     const now = context.currentTime;
+    const total = fadeIn + hold + decay;
     for (const frequency of frequencies) {
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = 'sine';
       oscillator.frequency.value = frequency;
       gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(peak, now + 2);
-      gain.gain.setValueAtTime(peak, now + duration - 1);
-      gain.gain.linearRampToValueAtTime(0, now + duration);
+      gain.gain.linearRampToValueAtTime(peak, now + fadeIn);
+      gain.gain.setValueAtTime(peak, now + fadeIn + hold);
+      gain.gain.linearRampToValueAtTime(0, now + total);
       oscillator.connect(gain);
       gain.connect(master);
       oscillator.start(now);
-      oscillator.stop(now + duration + 0.1);
+      oscillator.stop(now + total + 0.1);
     }
   };
 
@@ -126,7 +136,9 @@ export function createAudio(): GameAudio {
       toggleMute();
     }
   };
-  window.addEventListener('keydown', onKeyDown);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onKeyDown);
+  }
 
   return {
     unlock(): void {
@@ -148,13 +160,13 @@ export function createAudio(): GameAudio {
         return;
       }
       tone(880, 1.2, 0.15, 'triangle', 0.02);
-      tone(1320, 1.0, 0.08, 'triangle', 0.02);
+      tone(1320, 1.2, 0.15, 'triangle', 0.02);
     },
     playCompletion(): void {
       if (!context) {
         return;
       }
-      chord([523.25, 659.25, 783.99], 5, 0.08);
+      chord([523.25, 659.25, 783.99], 2, 2, 3, 0.08);
     },
     toggleMute,
     dispose(): void {
@@ -162,7 +174,9 @@ export function createAudio(): GameAudio {
         return;
       }
       disposed = true;
-      window.removeEventListener('keydown', onKeyDown);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', onKeyDown);
+      }
       if (context) {
         void context.close();
         context = null;
