@@ -1,17 +1,27 @@
-import { Euler, Quaternion, Vector3, type PerspectiveCamera } from 'three';
+import { Euler, Vector3, type PerspectiveCamera } from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { playerConfig } from '../config';
 import type { World } from '../world/World';
 import { applyCloudFloor } from './cloudFloor';
+import {
+  createFlightState,
+  flightVelocity,
+  shortestAngleDelta,
+  stepFlight,
+  terrainPitchBias,
+  turnRate,
+} from './flight';
 import type { GliderModel } from './gliderModel';
-import { integrateVelocity, resolveIslandCollision } from './physics';
-import { applyCameraRoll, dampFactor, speedFov, targetRoll } from './speed';
+import { resolveIslandCollision } from './physics';
+import { applyCameraRoll, dampFactor, speedFov } from './speed';
 import {
   clampCameraToGround,
   nextViewMode,
   thirdPersonCameraPosition,
   type ViewMode,
 } from './viewMode';
+
+const flightConfig = playerConfig.flight;
 
 export class GliderController {
   readonly controls: PointerLockControls;
@@ -23,12 +33,16 @@ export class GliderController {
   private readonly keys = new Set<string>();
   private readonly velocity = new Vector3();
   private readonly forward = new Vector3();
-  private readonly right = new Vector3();
-  private readonly move = new Vector3();
-  private readonly baseQuaternion = new Quaternion();
-  private readonly modelOffsetQuaternion = new Quaternion();
-  private readonly modelEuler = new Euler();
+  private readonly heading = new Vector3();
+  private readonly anchor = new Vector3();
+  private readonly desiredCamera = new Vector3();
+  private readonly flight = createFlightState(flightConfig.trimSpeed);
+  private readonly modelEuler = new Euler(0, 0, 0, 'YXZ');
+  private readonly cameraEuler = new Euler(0, 0, 0, 'YXZ');
   private viewMode: ViewMode = 'third';
+  /** 航向有惯性：鼠标转视角后，滑翔机按阻尼慢慢改向，而不是瞬间贴上去。 */
+  private flightYaw = 0;
+  private modelYaw = 0;
   private modelBank = 0;
   private modelPitch = 0;
   private elapsed = 0;
@@ -52,6 +66,8 @@ export class GliderController {
     spawn: Vector3,
     lookTarget: Vector3,
     glider: GliderModel,
+    /** 热气流等外部升力源，返回当前位置的竖直加速度（m/s）。 */
+    private readonly sampleLift?: (x: number, y: number, z: number) => number,
   ) {
     this.camera = camera;
     this.currentFov = camera.fov;
@@ -61,8 +77,10 @@ export class GliderController {
 
     this.playerPosition.copy(spawn);
     this.controls.object.position.copy(spawn);
-    camera.lookAt(lookTarget);
-    this.baseQuaternion.copy(camera.quaternion);
+    this.camera.lookAt(lookTarget);
+    this.cameraEuler.setFromQuaternion(camera.quaternion, 'YXZ');
+    this.flightYaw = this.cameraEuler.y;
+    this.modelYaw = this.flightYaw;
     this.updateView();
 
     window.addEventListener('keydown', this.onKeyDown);
@@ -94,6 +112,11 @@ export class GliderController {
     this.controls.lock();
   }
 
+  /** 穿过飞行环时给一点速度奖励，让「钻环」有即时收益。 */
+  boost(amount: number): void {
+    this.flight.speed = Math.min(flightConfig.maxSpeed, this.flight.speed + amount);
+  }
+
   update(dt: number): void {
     if (!this.controls.isLocked) {
       if (this.appliedRoll !== 0) {
@@ -108,53 +131,88 @@ export class GliderController {
       return;
     }
 
-    this.camera.getWorldDirection(this.forward);
-    this.right.crossVectors(this.forward, this.camera.up);
-    if (this.right.lengthSq() < 1e-6) {
-      this.right.set(1, 0, 0);
+    // 压坡产生协调转弯：先转相机朝向，再由相机决定机头方向。
+    const turn = turnRate(this.flight, flightConfig);
+    if (turn !== 0) {
+      this.yawCamera(turn * dt);
     }
-    this.right.setY(0).normalize();
 
-    this.move.set(0, 0, 0);
-    if (this.keys.has('KeyW')) this.move.add(this.forward);
-    if (this.keys.has('KeyS')) this.move.sub(this.forward);
-    if (this.keys.has('KeyD')) this.move.add(this.right);
-    if (this.keys.has('KeyA')) this.move.sub(this.right);
+    // 机头方向按阻尼跟随视角：急转鼠标时机身会先侧滑一下再改向。
+    this.cameraEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
+    this.flightYaw +=
+      shortestAngleDelta(this.flightYaw, this.cameraEuler.y) *
+      dampFactor(dt, playerConfig.flight.headingFollowRate);
+    this.heading.set(-Math.sin(this.flightYaw), 0, -Math.cos(this.flightYaw));
 
-    if (this.move.lengthSq() > 0) {
-      this.move.normalize().multiplyScalar(playerConfig.pushAccel);
-    }
-    if (this.keys.has('Space')) this.move.y += playerConfig.verticalAccel;
-    if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) {
-      this.move.y -= playerConfig.verticalAccel;
+    const ground = this.world.sampleGround(this.position.x, this.position.z);
+    const clearance = ground ? this.position.y - ground.height : null;
+    // 近地时自动抬头，避免平飞贴着树冠或岛面一路刮过去。
+    const assist = terrainPitchBias(
+      clearance,
+      playerConfig.groundAssist.range,
+      playerConfig.groundAssist.strength,
+    );
+
+    let pitch = assist;
+    if (this.keys.has('KeyW')) pitch -= 1;
+    if (this.keys.has('KeyS')) pitch += 1;
+    if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) pitch -= 1;
+    if (this.keys.has('Space')) pitch += 1;
+    pitch = Math.max(-1, Math.min(1, pitch));
+
+    let bank = 0;
+    if (this.keys.has('KeyA')) bank += 1;
+    if (this.keys.has('KeyD')) bank -= 1;
+
+    stepFlight(this.flight, { pitch, bank }, dt, flightConfig);
+    flightVelocity(
+      this.flight,
+      this.heading.x,
+      this.heading.z,
+      flightConfig,
+      this.velocity,
+    );
+
+    // 热气流直接抬升竖直速度：平飞穿过柱心也能爬升。
+    const lift = this.sampleLift?.(
+      this.position.x,
+      this.position.y,
+      this.position.z,
+    );
+    if (lift) {
+      this.velocity.y += lift;
     }
 
     const previousGround = this.world.sampleGround(this.position.x, this.position.z);
     const previousY = this.position.y;
 
-    integrateVelocity(this.velocity, this.move, playerConfig.damping, dt);
     this.position.addScaledVector(this.velocity, dt);
     // 树石不在高度场里，先把玩家从散布物圆柱中推出，再由地形碰撞兜底。
     this.world.resolveObstacles(this.position, this.velocity, playerConfig.clearance);
 
-    const ground = this.world.sampleGround(this.position.x, this.position.z);
-    if (ground) {
-      resolveIslandCollision(
+    const nextGround = this.world.sampleGround(this.position.x, this.position.z);
+    if (nextGround) {
+      const result = resolveIslandCollision(
         this.position,
         this.velocity,
         previousGround,
         previousY,
-        ground,
+        nextGround,
         { ...playerConfig.collision, clearance: playerConfig.clearance },
       );
+      // 撞上侧壁会损失速度：俯冲攒下的能量不能无限贴着悬崖磨。
+      if (result === 'push') {
+        this.flight.speed = Math.max(
+          flightConfig.minSpeed,
+          this.flight.speed * playerConfig.flight.impactSpeedLoss,
+        );
+      }
     }
 
     applyCloudFloor(this.position, this.velocity, dt);
 
-    const speed = this.speed;
-    const sideSpeed = this.velocity.dot(this.right);
     const frame = dampFactor(dt, 6);
-
+    const speed = this.speed;
     this.currentFov +=
       (speedFov(speed, playerConfig.speedFov) - this.currentFov) * frame;
     if (Math.abs(this.camera.fov - this.currentFov) > 0.01) {
@@ -162,28 +220,49 @@ export class GliderController {
       this.camera.updateProjectionMatrix();
     }
 
-    const desiredRoll = targetRoll(sideSpeed, playerConfig.roll);
+    // 相机坡度跟随机身坡度，座舱视角里地平线随压坡一起倾斜。
     const previousRoll = this.appliedRoll;
-    const nextRoll = previousRoll + (desiredRoll - previousRoll) * frame;
+    const nextRoll = previousRoll + (this.flight.bank - previousRoll) * frame;
     this.appliedRoll = applyCameraRoll(this.camera, previousRoll, nextRoll);
 
     this.updateView(dt);
   }
 
+  // 绕世界 Y 轴转相机。PointerLockControls 的朝向用 YXZ 分解，
+  // 坡度不会被这一步吃掉；这里顺手清掉 z 分量，交给 applyCameraRoll 统一管理。
+  private yawCamera(radians: number): void {
+    this.cameraEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
+    this.cameraEuler.y += radians;
+    this.cameraEuler.z = 0;
+    this.camera.quaternion.setFromEuler(this.cameraEuler);
+    this.appliedRoll = 0;
+  }
+
   // 物理位置始终是 playerPosition；相机只是它的观察者。
-  // 第三人称把相机拉到身后上方（只取水平前向），第一人称回到玩家眼睛位置。
+  // 第三人称弹簧跟随机身，并按速度做一点前瞻；第一人称回到玩家眼睛位置。
   private updateView(dt = 0): void {
     this.camera.getWorldDirection(this.forward);
     if (this.viewMode === 'third') {
+      this.anchor.copy(this.playerPosition);
+      this.anchor.x += this.velocity.x * playerConfig.view.lookAheadSeconds;
+      this.anchor.z += this.velocity.z * playerConfig.view.lookAheadSeconds;
       thirdPersonCameraPosition(
-        this.playerPosition,
+        this.anchor,
         this.forward,
         {
           distance: playerConfig.view.thirdDistance,
           height: playerConfig.view.thirdHeight,
         },
-        this.camera.position,
+        this.desiredCamera,
       );
+      if (dt > 0) {
+        this.camera.position.lerp(
+          this.desiredCamera,
+          dampFactor(dt, playerConfig.view.cameraFollowRate),
+        );
+      } else {
+        this.camera.position.copy(this.desiredCamera);
+      }
       // 相机只按高度场做近似遮挡：拉近到山体之前，避免镜头钻进岛里。
       // isBlocked 让相机同样避让树石，不在树冠里穿过去。
       clampCameraToGround(
@@ -198,34 +277,32 @@ export class GliderController {
       this.camera.position.copy(this.playerPosition);
     }
 
-    // 模型姿态：基础朝向阻尼跟随相机（转弯时有惯性），
-    // 再叠加转弯侧倾、速度俯仰和极轻微的气流摆动。
+    // 机身姿态独立于镜头：航向来自相机水平朝向，俯仰沿实际航迹，
+    // 坡度就是压坡输入本身。这样抬头看天时，滑翔机不会跟着镜头扎上去。
     if (dt > 0) {
       this.elapsed += dt;
-      const sideSpeed = this.velocity.dot(this.right);
-      const targetBank =
-        Math.min(0.22, Math.max(-0.22, -sideSpeed * 0.012)) +
-        Math.sin(this.elapsed * 1.6) * 0.012;
-      const targetPitch =
-        Math.min(0.16, Math.max(-0.14, this.velocity.y * 0.003 - this.speed * 0.0006)) +
-        Math.sin(this.elapsed * 1.1 + 0.7) * 0.008;
-      const frame = dampFactor(dt, 5);
-      this.modelBank += (targetBank - this.modelBank) * frame;
-      this.modelPitch += (targetPitch - this.modelPitch) * frame;
-      this.baseQuaternion.slerp(this.camera.quaternion, dampFactor(dt, 7));
+      const frame = dampFactor(dt, 7);
+      this.modelYaw += shortestAngleDelta(this.modelYaw, this.flightYaw) * frame;
+      // 极轻微的气流摆动，长时间平飞时画面不会完全静止。
+      const wobbleBank = Math.sin(this.elapsed * 1.6) * 0.012;
+      const wobblePitch = Math.sin(this.elapsed * 1.1 + 0.7) * 0.008;
+      // 俯仰沿实际航迹：热气流抬升或撞墙减速时，机身姿态也会跟着变。
+      const pathPitch = Math.atan2(
+        this.velocity.y,
+        Math.max(Math.hypot(this.velocity.x, this.velocity.z), 0.001),
+      );
+      this.modelBank += (this.flight.bank + wobbleBank - this.modelBank) * frame;
+      this.modelPitch += (pathPitch + wobblePitch - this.modelPitch) * frame;
     }
 
-    this.modelEuler.set(this.modelPitch, 0, this.modelBank, 'XYZ');
-    this.modelOffsetQuaternion.setFromEuler(this.modelEuler);
+    this.modelEuler.set(this.modelPitch, this.modelYaw, this.modelBank, 'YXZ');
 
     const thirdPersonVisible = this.viewMode === 'third';
     this.glider.thirdPerson.visible = thirdPersonVisible;
     this.glider.firstPerson.visible = !thirdPersonVisible;
     this.glider.thirdPerson.position.copy(this.playerPosition);
     this.glider.thirdPerson.position.y += playerConfig.view.modelOffsetY;
-    this.glider.thirdPerson.quaternion
-      .copy(this.baseQuaternion)
-      .multiply(this.modelOffsetQuaternion);
+    this.glider.thirdPerson.quaternion.setFromEuler(this.modelEuler);
   }
 
   dispose(): void {

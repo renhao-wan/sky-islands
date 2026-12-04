@@ -18,11 +18,11 @@ describe('createGliderModel', () => {
     model.dispose();
   });
 
-  it('第一人称只保留两侧翼尖，每侧带翼面与支撑杆', () => {
+  it('第一人称只保留两侧翼面', () => {
     const model = createGliderModel();
     expect(model.firstPerson.children.length).toBe(2);
     for (const tip of model.firstPerson.children) {
-      expect(tip.children.length).toBeGreaterThanOrEqual(2);
+      expect(tip.children.length).toBe(1);
     }
     const size = new Box3().setFromObject(model.firstPerson).getSize(new Vector3());
     expect(size.x).toBeLessThan(3);

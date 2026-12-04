@@ -128,22 +128,29 @@ function createWingletGeometry(side: number): BufferGeometry {
   return geometry;
 }
 
-// 第一人称只留视野下缘两侧的翼尖，外加一小截前缘杆。
-// 翼尖要放在离相机稍远的位置，否则会整个被屏幕边缘裁掉。
+// 第一人称只留视野下缘两侧的翼面一角，像滑翔翼的前缘从画面下方伸出去。
+// 近处两个顶点压在画面底边之外，只露出薄薄一条斜边，避免糊住半个屏幕。
+const SAIL_LIGHT: Rgb = [0.9, 0.84, 0.72];
+const SAIL_MID: Rgb = [0.86, 0.58, 0.26];
+const SAIL_DARK: Rgb = [0.68, 0.55, 0.38];
+
 function createFirstPersonWingtipGeometry(side: 1 | -1): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute(
     'position',
     new BufferAttribute(
       new Float32Array([
-        0.34 * side, -0.52, -1.35,
-        0.82 * side, -0.6, -1.05,
-        0.37 * side, -0.36, -0.95,
+        // 内缘：贴着画面底边、靠近中央
+        0.3 * side, -0.68, -1.0,
+        // 外缘：伸进画面右下角之外
+        1.02 * side, -0.62, -0.86,
+        // 前缘：受光的一角，是画面上唯一露出的顶点
+        0.46 * side, -0.55, -1.42,
       ]),
       3,
     ),
   );
-  geometry.setAttribute('color', colorBlock([CREAM, AMBER, SHADE]));
+  geometry.setAttribute('color', colorBlock([SAIL_DARK, SAIL_MID, SAIL_LIGHT]));
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -286,13 +293,6 @@ export function createGliderModel(): GliderModel {
       const sailGeometry = createFirstPersonWingtipGeometry(side);
       geometries.push(sailGeometry);
       group.add(new Mesh(sailGeometry, firstPersonMaterial));
-      group.add(
-        makeStrut(
-          [0.36 * side, -0.53, -1.32],
-          [0.8 * side, -0.59, -1.07],
-          0.028,
-        ),
-      );
       firstPerson.add(group);
     }
   };

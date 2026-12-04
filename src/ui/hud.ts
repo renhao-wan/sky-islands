@@ -7,6 +7,7 @@ export function formatElapsed(seconds: number): string {
 
 export interface Hud {
   setProgress(lit: number, total: number): void;
+  setRings(passed: number, total: number): void;
   showCompletion(elapsedSeconds: number): void;
   dispose(): void;
 }
@@ -18,13 +19,12 @@ export interface HudOptions {
 export function createHud(container: HTMLElement, options: HudOptions = {}): Hud {
   let lastLit = -1;
   let lastTotal = -1;
+  let lastRingsPassed = -1;
+  let lastRingsTotal = -1;
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const progress = document.createElement('div');
-  progress.textContent = '灯塔 0 / 0';
-  progress.style.cssText = [
+  const pillStyle = [
     'position:fixed',
-    'top:18px',
     'right:20px',
     'z-index:20',
     'padding:8px 14px',
@@ -36,7 +36,16 @@ export function createHud(container: HTMLElement, options: HudOptions = {}): Hud
     'pointer-events:none',
     'user-select:none',
   ].join(';');
+
+  const progress = document.createElement('div');
+  progress.textContent = '灯塔 0 / 0';
+  progress.style.cssText = `${pillStyle};top:18px;`;
   container.appendChild(progress);
+
+  const rings = document.createElement('div');
+  rings.textContent = '飞行环 0 / 0';
+  rings.style.cssText = `${pillStyle};top:62px;`;
+  container.appendChild(rings);
 
   const overlay = document.createElement('div');
   overlay.style.cssText = [
@@ -128,6 +137,14 @@ export function createHud(container: HTMLElement, options: HudOptions = {}): Hud
       lastTotal = total;
       progress.textContent = `灯塔 ${lit} / ${total}`;
     },
+    setRings(passed: number, total: number): void {
+      if (passed === lastRingsPassed && total === lastRingsTotal) {
+        return;
+      }
+      lastRingsPassed = passed;
+      lastRingsTotal = total;
+      rings.textContent = `飞行环 ${passed} / ${total}`;
+    },
     showCompletion(elapsedSeconds: number): void {
       subtitle.textContent = `用时 ${formatElapsed(elapsedSeconds)}`;
       if (hideTimer !== null) {
@@ -145,6 +162,7 @@ export function createHud(container: HTMLElement, options: HudOptions = {}): Hud
         hideTimer = null;
       }
       progress.remove();
+      rings.remove();
       overlay.remove();
     },
   };

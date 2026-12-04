@@ -44,13 +44,32 @@ export const cameraConfig = {
 };
 
 export const playerConfig = {
-  pushAccel: 120,
-  verticalAccel: 80,
-  damping: 0.98,
   clearance: 2,
   spawnOffsetY: 100,
-  speedFov: { baseFov: cameraConfig.fov, maxFov: 74, speedForMaxFov: 110 },
-  roll: { maxRoll: (8 * Math.PI) / 180, speedForMaxRoll: 30 },
+  speedFov: { baseFov: cameraConfig.fov, maxFov: 74, speedForMaxFov: 78 },
+  // 姿态保持式飞行模型：W/S 压/拉机头，A/D 压坡盘旋，松手自动回平。
+  flight: {
+    trimSpeed: 34,
+    minSpeed: 12,
+    maxSpeed: 88,
+    maxPitch: (30 * Math.PI) / 180,
+    pitchRate: (50 * Math.PI) / 180,
+    pitchReturnRate: (60 * Math.PI) / 180,
+    maxBank: (44 * Math.PI) / 180,
+    bankRate: (85 * Math.PI) / 180,
+    bankReturnRate: (70 * Math.PI) / 180,
+    gravity: 9.81,
+    energyGain: 1.15,
+    dragRate: 0.55,
+    sinkRate: 2.4,
+    turnGain: 1,
+    // 机头方向跟随视角的阻尼速率：越小越「飘」，越大越跟手。
+    headingFollowRate: 5,
+    // 撞上岛体侧壁后保留的速度比例。
+    impactSpeedLoss: 0.55,
+  },
+  // 贴地飞行时自动抬头的高度范围与强度（以俯仰输入量表示）。
+  groundAssist: { range: 26, strength: 0.85 },
   view: {
     thirdDistance: 12,
     thirdHeight: 4.5,
@@ -58,6 +77,9 @@ export const playerConfig = {
     modelOffsetY: -0.2,
     // 第三人称相机与岛面之间保留的最小高度，防止贴山飞行时钻入地形。
     cameraGroundMargin: 0.9,
+    // 相机弹簧跟随速度；前瞻取 1/rate，正好抵消弹簧在匀速飞行时的滞后。
+    cameraFollowRate: 12,
+    lookAheadSeconds: 1 / 12,
   },
   collision: {
     // 一帧内地形升高不超过该值视为顺坡爬升，超过则按侧壁撞回。
@@ -73,6 +95,19 @@ export const cloudFloorConfig = {
   influenceHeight: 40,
   pushAccel: 220,
   horizontalDamping: 0.98,
+};
+
+export const thermalConfig = {
+  radius: 34,
+  height: 300,
+  coreLift: 16,
+  fadeIn: 0.12,
+  fadeOut: 0.22,
+};
+
+export const checkpointConfig = {
+  radius: 20,
+  heightAbove: 55,
 };
 
 export const audioConfig = {

@@ -2,7 +2,7 @@ import {
   ACESFilmicToneMapping,
   DirectionalLight,
   HemisphereLight,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -61,8 +61,9 @@ export class Engine {
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.outputColorSpace = SRGBColorSpace;
     // 树影和滑翔机影是低模场景最缺的层次，用软阴影补上。
+    // three 0.187 已移除 PCFSoftShadowMap，PCFShadowMap 是当前的柔和档。
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.type = PCFShadowMap;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new Scene();
