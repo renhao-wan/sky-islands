@@ -42,7 +42,7 @@ W1–W6 已经完成程序化岛群、流式加载、云海、昼夜、灯塔与
 
 ### 3.2 局部修正
 
-- **雪线**：玩家高度 220 m 起出现局部飘雪，320 m 达到满强度。全局 `snow` 阶段则全图下雪。
+- **雪线**：玩家高度 220 m 起出现局部飘雪，320 m 达到满强度。全局 `snow` 阶段则全图下雪。全局降雨阶段或飓风带内保持降雨，不叠加局部雪。
 - **飓风带**：3–5 个圆形区域，半径 170–240 m，中心与出生点水平距离至少 400 m。带内叠加切向风、强湍流、暴雨与闪电；远处能看到暗色云柱。
 
 ### 3.3 飞行影响
@@ -177,10 +177,10 @@ export function createWeatherVisuals(
 ): WeatherVisuals;
 ```
 
-- **雨**：`LineSegments`，约 1800 条，分布在相机周围 60×40×60 的盒子里；顶点着色器按「下落速度 + 玩家速度」把线段拉长，透明度随 `precipitationIntensity`。
-- **雪**：`Points`，约 2500 个，盒子 80×50×80；下落 2 m/s 并带水平飘动，点大小随距离衰减。
-- 两套几何都跟随相机移动，只有对应降水类型可见；雨雪不会在相机后方浪费顶点。
-- **飓风带**：每个带一根半透明深灰圆柱（半径等于带半径，高 420，底在 y=0），内部复用雨粒子；远处作为暗色云柱辨识。
+- **雨**：`LineSegments` + `ShaderMaterial`，约 1800 条，分布在相机周围 60×44×60 的盒子里。几何只存每个顶点的 0..1 随机种子和 `aEndpoint`（0/1，区分线段两端）；顶点着色器用 `mod(seed·box + velocity·uTime, box) − box/2` 求位置，速度 =「风 − 玩家速度」，再沿速度方向把第二端点后移 1.4 m——风把雨丝吹斜，玩家速度把雨丝拉长。CPU 每帧只更新 uniform，不重写、不上传顶点。
+- **雪**：`Points` + `ShaderMaterial`，约 2500 个，盒子 80×52×80；同样用种子 + `uTime` 在顶点着色器算位置（下落 2.4 m/s 并带水平飘动），`gl_PointSize = size·(300/−mvPosition.z)` 做距离衰减，片元用 `gl_PointCoord` 画圆形软点。
+- 两套几何都跟随相机移动，只有对应降水类型可见，透明度由混合后的 `precipitationIntensity` 驱动。粒子盒以相机为中心、半径约 30 m，不在相机后方的少量顶点可接受，不额外做视锥剔除。
+- **飓风带**：每个带一根半透明深灰圆柱（半径等于带半径，高 420，底在 y=0，颜色 `#3a4759`、基础不透明度 0.2，1600 m 内可见）；远处作为暗色云柱辨识。
 - 所有粒子材质 `depthWrite: false`、`transparent: true`，不参与后处理之外的额外 pass。
 
 ### 4.4 环境与闪电：`src/render/weatherFx.ts`
@@ -201,9 +201,9 @@ export function createWeatherFx(scene: Scene, options?: WeatherFxOptions): Weath
 ```
 
 - 每帧把 `scene.fog.density` 向 `sample.fogDensity` 以 `dampFactor(dt, 2)` 逼近；雾色保持昼夜系统的颜色，不接管光照。
-- 雾密度上限 `0.003`：在 1200 m 处仍有约 2.7% 可见度，配合 300 m 高的灯塔光柱，最差天气仍能看见光柱轮廓。
+- 雾密度上限 `0.003`。three 的 `FogExp2` 透射率是 `exp(-(density·d)²)`，不是 `exp(-density·d)`：密度 0.0028 时，600 m 处透射率约 6%，1200 m 处约 1e-5（近乎全遮蔽），因此最差能见度下远处的岛体与飞行环基本不可见。灯塔光柱使用自定义 `ShaderMaterial`（不含雾 chunk，材质 `fog` 默认 false），不受 `scene.fog` 影响，雾中仍能看见光柱轮廓。
 - 闪电：`lightning > 0` 时按 4–9 秒随机间隔触发，单次闪光 0.12 秒，输出亮度 0–1；无闪电时返回 0。触发时同时调用 `onLightning`，雷声延迟按 0.3–1.5 秒随机。
-- 全屏闪光由一个独立 DOM 层实现（`position:fixed; inset:0; z-index:15; pointer-events:none; background:#eaf2ff`），透明度由返回值驱动，不做额外后处理。`z-index` 低于 HUD 的 20/30，闪电不会盖住进度与通关面板。
+- 全屏闪光由一个独立 DOM 层实现（`position:fixed; inset:0; z-index:5; pointer-events:none; background:#eaf2ff`），透明度由返回值驱动，不做额外后处理。`z-index` 低于开始界面的 10 与 HUD 的 20/30，闪电不会盖住开始界面、进度与通关面板。
 
 ### 4.5 集成：`src/main.ts` 与 `GliderController`
 
@@ -223,13 +223,14 @@ export function createWeatherFx(scene: Scene, options?: WeatherFxOptions): Weath
 
 ```ts
 /**
+ * text 由 `formatWeatherText(label, windSpeed)` 生成，例如 `雨 · 12 m/s`。
  * windDegrees 是风吹向的方位角：0 = 北，90 = 东，顺时针。
  * 箭头指向风吹去的方向。
  */
-setWeather(label: string, windDegrees: number, windSpeed: number): void;
+setWeather(text: string, windDegrees: number): void;
 ```
 
-- 在「飞行环」面板下方新增一个天气 pill：`雨 · 西北风 11 m/s`，右侧一个箭头按 `windDegrees` 旋转。
+- 在「飞行环」面板下方新增一个天气 pill：`雨 · 11 m/s`，右侧一个箭头按 `windDegrees` 旋转。
 - 风向角先归一化到 0–360 再显示；箭头用 `transform: rotate()`。
 - 只在文字或角度变化超过 1° 时更新 DOM，避免每帧重排。
 - 与现有 pill 一样 `pointer-events: none`。
@@ -273,12 +274,43 @@ export const weatherConfig = {
     turbulence: 1,
     rain: 1,
   },
-  lightning: { intervalMin: 4, intervalMax: 9, flashSeconds: 0.12 },
+  lightning: {
+    intervalMin: 4,
+    intervalMax: 9,
+    flashSeconds: 0.12,
+    thunderDelayMin: 0.3,
+    thunderDelayMax: 1.5,
+  },
   maxWindSpeed: 30,
   maxTurbulence: 1.4,
   maxFogDensity: 0.003,
-  rainParticles: 1800,
-  snowParticles: 2500,
+  particles: {
+    rain: {
+      count: 1800,
+      box: { x: 60, y: 44, z: 60 },
+      fallSpeed: 55,
+      length: 1.4,
+      opacity: 0.5,
+      color: '#bcd6ee',
+    },
+    snow: {
+      count: 2500,
+      box: { x: 80, y: 52, z: 80 },
+      fallSpeed: 2.4,
+      size: 0.55,
+      sway: 0.35,
+      opacity: 0.85,
+      color: '#ffffff',
+    },
+  },
+  hurricaneColumn: {
+    height: 420,
+    color: '#3a4759',
+    opacity: 0.2,
+    visibleRange: 1600,
+  },
+  fogApproachRate: 2,
+  flashLayer: { zIndex: 5, opacity: 0.55 },
 };
 ```
 
@@ -306,4 +338,4 @@ export const weatherConfig = {
 4. 飞进飓风带能感到明显侧风、颠簸、暴雨与闪电；不操作时也不会立刻失控坠毁。
 5. 最差能见度下仍能看见灯塔光柱并完成点亮。
 6. `npx tsc --noEmit`、`npx vitest run`、`npm run build` 全部通过；W1–W6 的昼夜、灯塔、飞行环、云海、通关行为不回退。
-7. 桌面端 60 fps 目标下，天气系统新增开销不超过 3 ms/帧（以现有自动化环境为参照，允许帧率本身较低）。
+7. 桌面端 60 fps 目标下，天气系统新增开销不超过 3 ms/帧（以现有自动化环境为参照，允许帧率本身较低）。参考基线：Intel UHD / 1924×1000 / pixelRatio 1.5。
