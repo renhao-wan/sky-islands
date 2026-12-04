@@ -11,9 +11,15 @@ export function windGain(speed: number): number {
   return Math.min(Math.max(speed, 0) / audioConfig.maxSpeed, 1) * audioConfig.windMaxGain;
 }
 
+export function rainGain(rain: number): number {
+  return Math.min(Math.max(rain, 0), 1) * 0.05;
+}
+
 export interface GameAudio {
   unlock(): void;
   setSpeed(speed: number): void;
+  setWeather(rain: number): void;
+  playThunder(delaySeconds: number): void;
   playIgnite(): void;
   playCompletion(): void;
   toggleMute(): void;
@@ -25,6 +31,7 @@ export function createAudio(): GameAudio {
   let master: GainNode | null = null;
   let windGainNode: GainNode | null = null;
   let windFilter: BiquadFilterNode | null = null;
+  let rainGainNode: GainNode | null = null;
   let muted = false;
   let disposed = false;
 
@@ -71,6 +78,19 @@ export function createAudio(): GameAudio {
       windGainNode.connect(master);
       source.start();
 
+      const rainSource = context.createBufferSource();
+      rainSource.buffer = buffer;
+      rainSource.loop = true;
+      const rainFilter = context.createBiquadFilter();
+      rainFilter.type = 'highpass';
+      rainFilter.frequency.value = 900;
+      rainGainNode = context.createGain();
+      rainGainNode.gain.value = 0;
+      rainSource.connect(rainFilter);
+      rainFilter.connect(rainGainNode);
+      rainGainNode.connect(master);
+      rainSource.start();
+
       return context;
     } catch {
       const failed = context;
@@ -78,6 +98,7 @@ export function createAudio(): GameAudio {
       master = null;
       windFilter = null;
       windGainNode = null;
+      rainGainNode = null;
       if (failed) {
         try {
           void failed.close().catch(() => {});
@@ -172,6 +193,37 @@ export function createAudio(): GameAudio {
       windFilter.frequency.setTargetAtTime(windCutoff(speed), now, audioConfig.smoothing);
       windGainNode.gain.setTargetAtTime(windGain(speed), now, audioConfig.smoothing);
     },
+    setWeather(rain: number): void {
+      if (!context || !rainGainNode) {
+        return;
+      }
+      rainGainNode.gain.setTargetAtTime(rainGain(rain), context.currentTime, audioConfig.smoothing);
+    },
+    playThunder(delaySeconds: number): void {
+      if (!context || !master) {
+        return;
+      }
+      const now = context.currentTime + Math.max(0, delaySeconds);
+      const duration = 1.5;
+      const rate = context.sampleRate;
+      const buffer = context.createBuffer(1, rate * duration, rate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const decay = Math.exp(-i / (rate * 0.35));
+        data[i] = (Math.random() * 2 - 1) * decay;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 280;
+      const gain = context.createGain();
+      gain.gain.value = 0.5;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      source.start(now);
+    },
     playIgnite(): void {
       if (!context) {
         return;
@@ -201,6 +253,7 @@ export function createAudio(): GameAudio {
       master = null;
       windGainNode = null;
       windFilter = null;
+      rainGainNode = null;
     },
   };
 }
