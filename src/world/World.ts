@@ -1,5 +1,6 @@
 import { Group, Vector3, type Scene } from 'three';
 import { cellsAround, islandSpecForCell } from './cellHash';
+import { islandContourScale } from './contour';
 import { createHeightSampler } from './heightfield';
 import {
   createIslandInstance,
@@ -75,7 +76,10 @@ export class World {
     for (const instance of this.instances.values()) {
       const dx = x - instance.spec.centerX;
       const dz = z - instance.spec.centerZ;
-      if (dx * dx + dz * dz > instance.spec.radius * instance.spec.radius) {
+      // 与地形顶点一致：顶点按 (cos(angle), sin(angle)) 放置，因此这里用 atan2(dz, dx)。
+      const contourRadius =
+        instance.spec.radius * islandContourScale(instance.spec, Math.atan2(dz, dx));
+      if (Math.hypot(dx, dz) > contourRadius) {
         continue;
       }
       const height = instance.sampler(x, z);

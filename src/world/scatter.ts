@@ -14,6 +14,7 @@ import {
 } from 'three/addons/utils/BufferGeometryUtils.js';
 import { renderConfig } from '../config';
 import type { IslandSpec } from './cellHash';
+import { islandContourScale } from './contour';
 import { createHeightSampler } from './heightfield';
 import { mulberry32 } from './noise';
 
@@ -41,8 +42,9 @@ export function scatterPositions(spec: IslandSpec, count?: number): ScatterItem[
 
   while (items.length < target && attempts < target * 20) {
     attempts++;
-    const r = spec.radius * Math.sqrt(rand()) * 0.9;
     const angle = rand() * Math.PI * 2;
+    // 先确定方位，再按该方位的真实轮廓半径采样，留 5% 边缘余量。
+    const r = spec.radius * islandContourScale(spec, angle) * Math.sqrt(rand()) * 0.95;
     const dx = Math.cos(angle) * r;
     const dz = Math.sin(angle) * r;
     const x = spec.centerX + dx;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Scene, type InstancedMesh } from 'three';
 import { islandSpecForCell } from './cellHash';
+import { islandContourScale } from './contour';
 import {
   createRockGeometry,
   createScatterForIsland,
@@ -39,6 +40,30 @@ describe('scatterPositions', () => {
     const kinds = new Set(scatterPositions(spec).map((item) => item.kind));
     expect(kinds.has('tree')).toBe(true);
     expect(kinds.has('rock')).toBe(true);
+  });
+
+  it('散布物始终落在可见轮廓之内', () => {
+    const cells: Array<[number, number]> = [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+      [2, 1],
+      [-2, -1],
+    ];
+    let checked = 0;
+    for (const [cellX, cellZ] of cells) {
+      const island = islandSpecForCell(cellX, cellZ);
+      if (!island) continue;
+      for (const item of scatterPositions(island)) {
+        const angle = Math.atan2(item.z, item.x);
+        const contourRadius = island.radius * islandContourScale(island, angle);
+        expect(Math.hypot(item.x, item.z)).toBeLessThanOrEqual(contourRadius + 1e-9);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });
 

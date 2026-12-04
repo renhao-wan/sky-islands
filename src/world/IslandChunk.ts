@@ -11,7 +11,10 @@ import { terrainConfig } from '../config';
 import { createHeightSampler, type HeightSampler } from './heightfield';
 import { colorForHeight } from './terrainColor';
 import { LOD_SEGMENTS, type LodLevel } from './lod';
+import { islandContourScale } from './contour';
 import type { ScatterInstances } from './scatter';
+
+export { islandContourScale } from './contour';
 
 export interface IslandInstance {
   spec: IslandSpec;
@@ -32,16 +35,6 @@ interface RingPoint {
 const RING_SCALES = [0.85, 0.6, 0.25];
 const RING_DROPS = [0.5, 1.0, 1.4];
 const MIN_RING_SEGMENTS = 8;
-
-// 岛屿轮廓的确定性扰动：同一 seed 每次生成一致的、非圆形边缘。
-export function islandContourScale(spec: IslandSpec, angle: number): number {
-  const phase = spec.seed * 0.00013;
-  const wobble =
-    Math.sin(angle * 3 + phase) * 0.055 +
-    Math.sin(angle * 5 - phase * 1.7) * 0.035 +
-    Math.sin(angle * 8 + phase * 0.6) * 0.02;
-  return 0.88 + wobble;
-}
 
 function radialRingCount(segments: number): number {
   return Math.max(4, Math.round(segments / 2));
