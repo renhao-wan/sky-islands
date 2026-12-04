@@ -39,4 +39,15 @@ describe('createSeaOfClouds', () => {
 
     sea.dispose();
   });
+
+  it('setDissolve 写入消散半径，默认 0', () => {
+    const sea = createSeaOfClouds();
+    const material = sea.mesh.material as unknown as {
+      uniforms: Record<string, { value: number }>;
+    };
+    expect(material.uniforms.uDissolveRadius.value).toBe(0);
+    sea.setDissolve(1234);
+    expect(material.uniforms.uDissolveRadius.value).toBe(1234);
+    sea.dispose();
+  });
 });

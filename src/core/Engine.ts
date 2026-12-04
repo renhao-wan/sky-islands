@@ -94,6 +94,10 @@ export class Engine {
     window.addEventListener('resize', this.onResize);
   }
 
+  setCloudDissolve(radius: number): void {
+    this.clouds.setDissolve(radius);
+  }
+
   onUpdate(fn: (dt: number) => void): void {
     this.updaters.push(fn);
   }

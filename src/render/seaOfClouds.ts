@@ -39,6 +39,7 @@ const fragmentShader = `
   uniform vec2 uCameraXZ;
   uniform float uEdgeStart;
   uniform float uEdgeEnd;
+  uniform float uDissolveRadius;
   varying vec2 vWorldXZ;
 
   float hash(vec2 p) {
@@ -90,6 +91,9 @@ const fragmentShader = `
     color = mix(color, uFogColor, smoothstep(1200.0, 2000.0, dist));
 
     float alpha = cloud * uOpacity * edge;
+    float dissolve = smoothstep(uDissolveRadius - 300.0, uDissolveRadius,
+                                distance(vWorldXZ, vec2(0.0)));
+    alpha *= dissolve;
     if (alpha < 0.01) discard;
     gl_FragColor = vec4(color, alpha);
     #include <tonemapping_fragment>
@@ -102,6 +106,7 @@ export function createSeaOfClouds(): {
   update(time: number, cameraX: number, cameraZ: number): void;
   setPalette(color: Color, shadowColor: Color, fogColor: Color): void;
   setSunDirection(direction: Vector3): void;
+  setDissolve(radius: number): void;
   dispose(): void;
 } {
   const cfg = renderConfig.clouds;
@@ -127,6 +132,7 @@ export function createSeaOfClouds(): {
       uCameraXZ: { value: new Vector2() },
       uEdgeStart: { value: cfg.edgeStart },
       uEdgeEnd: { value: cfg.edgeEnd },
+      uDissolveRadius: { value: 0 },
     },
     transparent: true,
     depthWrite: false,
@@ -152,6 +158,9 @@ export function createSeaOfClouds(): {
     },
     setSunDirection(direction: Vector3): void {
       material.uniforms.uSunDirection.value.copy(direction);
+    },
+    setDissolve(radius: number): void {
+      material.uniforms.uDissolveRadius.value = radius;
     },
     dispose(): void {
       geometry.dispose();
