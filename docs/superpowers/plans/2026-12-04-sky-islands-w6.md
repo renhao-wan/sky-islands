@@ -1920,5 +1920,19 @@ Expected: 工作区 clean，提交历史包含任务 1–8 的提交。
 - **类型一致性**：`LighthouseSite` 在 Task 2 定义，Task 3/5 复用；`game.update` 返回 `{ ignited, completed }` 在 Task 3 定义并被 Task 5 消费；`setCloudDissolve` 在 Task 5 定义并被 Task 8 调用。
 - **已知人工验证项**：真实 pointer lock、WebAudio 手势限制、云海 shader 视觉、bloom 下的灯室亮度，均在 Task 8 Step 3 覆盖。
 
+---
+
+## 最终实现偏差注记
+
+本节记录 W6 最终整分支审查后的实际实现与上方计划的差异，不重写历史任务正文。
+
+- 光柱参数（颜色、不透明度、完成增益、可见范围、点亮淡入时长）已收进 `lighthouseConfig`；光柱混合方式从加色改为 `NormalBlending`，避免亮天空下泛白。
+- `setupStartScreen` 增加第三个参数 `shouldShowOnUnlock`：通关后解锁指针不再弹回开始遮罩。
+- 通关面板出现时调用 `exitPointerLock`，并新增「继续飞行」按钮恢复指针锁；遮罩本身点击穿透，只有卡片可交互。
+- `pickLighthouseSites(seed, spawn)` 的距离与扇区改为相对出生点计算。
+- 岛屿轮廓抽到 `src/world/contour.ts`，散布采样与 `World.sampleGround` 粗筛共用同一轮廓。
+- 新增 `audioConfig`，风声音量、截止频率与平滑参数从配置读取；音频创建失败时静默降级。
+- 粒子循环周期改为配置项 `lighthouseConfig.particleLoopPeriod`（2 秒），不再使用 `uLife * 2`。
+
 
 
