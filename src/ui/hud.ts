@@ -1,3 +1,11 @@
+const WIND_NAMES = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+
+/** 方位角转八方向名：0 = 北，90 = 东，顺时针。 */
+export function windDirectionName(degrees: number): string {
+  const normalized = ((degrees % 360) + 360) % 360;
+  return WIND_NAMES[Math.round(normalized / 45) % 8];
+}
+
 export function formatElapsed(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
   const minutes = Math.floor(total / 60);
@@ -8,6 +16,7 @@ export function formatElapsed(seconds: number): string {
 export interface Hud {
   setProgress(lit: number, total: number): void;
   setRings(passed: number, total: number): void;
+  setWeather(label: string, windDegrees: number, windSpeed: number): void;
   showCompletion(elapsedSeconds: number): void;
   dispose(): void;
 }
@@ -21,6 +30,8 @@ export function createHud(container: HTMLElement, options: HudOptions = {}): Hud
   let lastTotal = -1;
   let lastRingsPassed = -1;
   let lastRingsTotal = -1;
+  let lastWeatherText = '';
+  let lastWindAngle = Number.NaN;
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
 
   const pillStyle = [
@@ -46,6 +57,16 @@ export function createHud(container: HTMLElement, options: HudOptions = {}): Hud
   rings.textContent = '飞行环 0 / 0';
   rings.style.cssText = `${pillStyle};top:62px;`;
   container.appendChild(rings);
+
+  const weather = document.createElement('div');
+  weather.style.cssText = `${pillStyle};top:106px;display:flex;align-items:center;gap:6px;`;
+  const weatherText = document.createElement('span');
+  weatherText.textContent = '晴';
+  const weatherArrow = document.createElement('span');
+  weatherArrow.textContent = '↑';
+  weatherArrow.style.cssText = 'display:inline-block;transition:transform 0.3s linear;';
+  weather.append(weatherText, weatherArrow);
+  container.appendChild(weather);
 
   const overlay = document.createElement('div');
   overlay.style.cssText = [
@@ -145,6 +166,18 @@ export function createHud(container: HTMLElement, options: HudOptions = {}): Hud
       lastRingsTotal = total;
       rings.textContent = `飞行环 ${passed} / ${total}`;
     },
+    setWeather(label: string, windDegrees: number, windSpeed: number): void {
+      const text = `${label} · ${windDirectionName(windDegrees)} ${Math.round(windSpeed)} m/s`;
+      if (text !== lastWeatherText) {
+        weatherText.textContent = text;
+        lastWeatherText = text;
+      }
+      const angle = ((windDegrees % 360) + 360) % 360;
+      if (!(Math.abs(angle - lastWindAngle) < 1)) {
+        weatherArrow.style.transform = `rotate(${angle}deg)`;
+        lastWindAngle = angle;
+      }
+    },
     showCompletion(elapsedSeconds: number): void {
       subtitle.textContent = `用时 ${formatElapsed(elapsedSeconds)}`;
       if (hideTimer !== null) {
@@ -163,6 +196,7 @@ export function createHud(container: HTMLElement, options: HudOptions = {}): Hud
       }
       progress.remove();
       rings.remove();
+      weather.remove();
       overlay.remove();
     },
   };
