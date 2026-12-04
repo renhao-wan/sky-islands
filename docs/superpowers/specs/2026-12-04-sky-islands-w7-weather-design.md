@@ -239,11 +239,11 @@ setWeather(label: string, windDegrees: number, windSpeed: number): void;
 新增：
 
 ```ts
-setWeather(rain: number, wind: number): void; // 0..1
+setWeather(rain: number): void; // 0..1
 playThunder(delaySeconds: number): void;
 ```
 
-- 雨声：白噪声经 lowpass，增益随 `rain` 变化；风声复用现有 `windGain`，按天气强度额外加成。
+- 雨声：白噪声经 highpass 900，增益随 `rain` 变化；风声继续由 `setSpeed` 按速度驱动，不再由天气单独加成。
 - 雷声：低频噪声脉冲，按闪电距离延迟 0.3–1.5 秒播放。
 - 静音键 M 对新增音频同样生效。
 
