@@ -22,6 +22,7 @@ export interface WeatherConfig {
   fogDensity: Record<WeatherKind, number>;
   precipitation: Record<WeatherKind, PrecipitationKind>;
   snowAltitude: { start: number; full: number };
+  snowSink: number;
   hurricane: {
     countMin: number;
     countMax: number;
@@ -30,6 +31,7 @@ export interface WeatherConfig {
     minDistanceFromSpawn: number;
     maxDistanceFromSpawn: number;
     windMax: number;
+    inwardRatio: number;
     turbulence: number;
     rain: number;
   };
@@ -43,7 +45,10 @@ export interface WeatherConfig {
 
 export interface WeatherSample {
   kind: WeatherKind;
-  /** 当前阶段在混合中的占比，过渡时为 0..1。 */
+  /**
+   * 当前阶段在混合中的占比，过渡时为 0..1。
+   * 阶段边界处会从 0 跳到 1，仅作调试/展示用。
+   */
   intensity: number;
   windX: number;
   windZ: number;
@@ -83,6 +88,39 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+/** 风眼中心偏移趋近 0 时，方向向量退化的判定阈值。 */
+const EYE_EPSILON = 1e-6;
+
+/** 按最短弧插值角度，避免跨 0/2π 时反向旋转。 */
+function lerpAngle(a: number, b: number, t: number): number {
+  const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + delta * t;
+}
+
+interface ZoneStrength {
+  zone: HurricaneZone | null;
+  strength: number;
+}
+
+/** 遍历飓风带，返回强度最高的一条及其强度。 */
+function strongestZoneAt(
+  zones: readonly HurricaneZone[],
+  x: number,
+  z: number,
+): ZoneStrength {
+  let zone: HurricaneZone | null = null;
+  let strength = 0;
+  for (const candidate of zones) {
+    const candidateStrength =
+      1 - smoothstep(Math.hypot(x - candidate.x, z - candidate.z) / candidate.radius);
+    if (candidateStrength > strength) {
+      strength = candidateStrength;
+      zone = candidate;
+    }
+  }
+  return { zone, strength };
+}
+
 export function snowStrengthAt(
   y: number,
   config: WeatherConfig = weatherConfig,
@@ -102,12 +140,7 @@ export function hurricaneStrengthAt(
   x: number,
   z: number,
 ): number {
-  let strength = 0;
-  for (const zone of zones) {
-    const distance = Math.hypot(x - zone.x, z - zone.z);
-    strength = Math.max(strength, 1 - smoothstep(distance / zone.radius));
-  }
-  return strength;
+  return strongestZoneAt(zones, x, z).strength;
 }
 
 function shuffleKinds(seed: number): WeatherKind[] {
@@ -202,7 +235,8 @@ export function createWeather(
         ? 0
         : smoothstep((local - transitionStart) / config.transitionSeconds);
     const current = kinds[index];
-    const next = kinds[(index + 1) % kinds.length];
+    const nextIndex = (index + 1) % kinds.length;
+    const next = kinds[nextIndex];
 
     let windSpeed = lerp(config.windSpeed[current], config.windSpeed[next], weight);
     let turbulence = lerp(
@@ -226,29 +260,26 @@ export function createWeather(
       (next === 'storm' ? weight : 0);
     let hurricane = 0;
 
-    // 高海拔局部降雪：飓风带内保持下雨，不被雪覆盖。
+    // 高海拔局部降雪：全局降雨或飓风带内保持下雨，高海拔降雪只在非降雨天气生效。
     const snow = snowStrengthAt(position.y, config);
     if (snow > 0 && precipitation !== 'rain') {
       precipitation = 'snow';
       precipitationIntensity = Math.max(precipitationIntensity, snow);
-      sinkBoost += 0.6 * snow;
+      sinkBoost += config.snowSink * snow;
       fogDensity = Math.max(fogDensity, config.fogDensity.snow * snow);
     }
 
-    const angle = config.windDirectionRate * t + phaseOffsets[index];
+    const angle =
+      config.windDirectionRate * t +
+      lerpAngle(phaseOffsets[index], phaseOffsets[nextIndex], weight);
     let windX = Math.cos(angle) * windSpeed;
     let windZ = Math.sin(angle) * windSpeed;
 
-    let bestZone: HurricaneZone | null = null;
-    let bestStrength = 0;
-    for (const zone of zones) {
-      const strength =
-        1 - smoothstep(Math.hypot(position.x - zone.x, position.z - zone.z) / zone.radius);
-      if (strength > bestStrength) {
-        bestStrength = strength;
-        bestZone = zone;
-      }
-    }
+    const { zone: bestZone, strength: bestStrength } = strongestZoneAt(
+      zones,
+      position.x,
+      position.z,
+    );
 
     if (bestZone && bestStrength > 0) {
       hurricane = bestStrength;
@@ -256,12 +287,13 @@ export function createWeather(
       const dz = position.z - bestZone.z;
       const distance = Math.hypot(dx, dz);
       // 风眼中心偏移为零，方向退化；用固定单位向量兜底，保证中心仍是最强。
-      const nx = distance > 1e-6 ? dx / distance : 1;
-      const nz = distance > 1e-6 ? dz / distance : 0;
-      // 逆时针切向风 + 25% 向心分量，越靠近风眼越强。
+      const nx = distance > EYE_EPSILON ? dx / distance : 1;
+      const nz = distance > EYE_EPSILON ? dz / distance : 0;
+      // 逆时针切向风 + 向心分量，越靠近风眼越强。
       const gust = bestStrength * config.hurricane.windMax;
-      windX += (-nz - nx * 0.25) * gust;
-      windZ += (nx - nz * 0.25) * gust;
+      const inward = config.hurricane.inwardRatio;
+      windX += (-nz - nx * inward) * gust;
+      windZ += (nx - nz * inward) * gust;
       turbulence = Math.max(turbulence, bestStrength * config.hurricane.turbulence);
       sinkBoost = Math.max(sinkBoost, bestStrength * config.sinkBoost.storm);
       fogDensity = Math.max(fogDensity, bestStrength * config.fogDensity.storm);

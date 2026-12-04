@@ -162,6 +162,8 @@ export const weatherConfig = {
   precipitation: { clear: 'none', rain: 'rain', fog: 'none', snow: 'snow', storm: 'rain' },
   // 220 m 起出现局部降雪，320 m 达到满强度。
   snowAltitude: { start: 220, full: 320 },
+  // 高海拔降雪额外带来的下沉量。
+  snowSink: 0.6,
   hurricane: {
     countMin: 3,
     countMax: 5,
@@ -170,6 +172,8 @@ export const weatherConfig = {
     minDistanceFromSpawn: 400,
     maxDistanceFromSpawn: 1200,
     windMax: 16,
+    // 切向风叠加的向心分量比例。
+    inwardRatio: 0.25,
     turbulence: 1,
     rain: 1,
   },

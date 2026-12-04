@@ -5,13 +5,17 @@ import {
   hurricaneStrengthAt,
   snowStrengthAt,
   type WeatherField,
+  type WeatherKind,
 } from './weather';
 
 const spawn = { x: 0, z: 0 };
 
 /** 找到某一阶段的中间时刻，避免落在过渡区间。 */
-function phaseTime(field: WeatherField, kind: string, offset = 60): number {
-  const index = field.kinds.indexOf(kind as never);
+function phaseTime(field: WeatherField, kind: WeatherKind, offset = 60): number {
+  const index = field.kinds.indexOf(kind);
+  if (index < 0) {
+    throw new Error(`未找到天气阶段: ${kind}`);
+  }
   return index * weatherConfig.phaseSeconds + offset;
 }
 
@@ -51,6 +55,11 @@ describe('WeatherField.sample 全局参数', () => {
     const before = field.sample({ x: 0, y: 100, z: 0 }, boundary - 0.1);
     const after = field.sample({ x: 0, y: 100, z: 0 }, boundary + 0.1);
     expect(Math.abs(before.fogDensity - after.fogDensity)).toBeLessThan(0.0005);
+    expect(
+      Math.hypot(before.windX - after.windX, before.windZ - after.windZ),
+    ).toBeLessThan(0.1);
+    expect(Math.abs(before.windSpeed - after.windSpeed)).toBeLessThan(0.1);
+    expect(Math.abs(before.turbulence - after.turbulence)).toBeLessThan(0.1);
   });
 
   it('风向量模长与 windSpeed 一致', () => {
@@ -72,7 +81,17 @@ describe('WeatherField.sample 全局参数', () => {
     const field = createWeather(9, spawn);
     const target = field.sample({ x: 0, y: 100, z: 0 }, 0);
     const result = field.sample({ x: 0, y: 100, z: 0 }, 60, target);
+    const reference = field.sample({ x: 0, y: 100, z: 0 }, 60);
     expect(result).toBe(target);
+    expect(result.kind).toBe(reference.kind);
+    expect(result.windSpeed).toBe(reference.windSpeed);
+  });
+
+  it('负时间按 0 处理', () => {
+    const field = createWeather(9, spawn);
+    expect(field.sample({ x: 0, y: 100, z: 0 }, -5).windX).toBe(
+      field.sample({ x: 0, y: 100, z: 0 }, 0).windX,
+    );
   });
 });
 
@@ -80,7 +99,11 @@ describe('snowStrengthAt', () => {
   it('雪线以下为 0，以上满强度，中间线性', () => {
     expect(snowStrengthAt(100)).toBe(0);
     expect(snowStrengthAt(weatherConfig.snowAltitude.full)).toBe(1);
-    expect(snowStrengthAt(270)).toBeCloseTo(0.5, 6);
+    expect(
+      snowStrengthAt(
+        (weatherConfig.snowAltitude.start + weatherConfig.snowAltitude.full) / 2,
+      ),
+    ).toBeCloseTo(0.5, 6);
   });
 });
 
@@ -143,16 +166,20 @@ describe('飓风带与上限', () => {
     expect(high.sinkBoost).toBeGreaterThan(low.sinkBoost);
   });
 
-  it('风速、湍流、雾密度不超过上限', () => {
-    const field = createWeather(11, spawn);
-    for (const zone of field.zones) {
-      const s = field.sample(
-        { x: zone.x, y: 100, z: zone.z },
-        weatherConfig.phaseSeconds * 4,
-      );
-      expect(s.windSpeed).toBeLessThanOrEqual(weatherConfig.maxWindSpeed + 1e-6);
-      expect(s.turbulence).toBeLessThanOrEqual(weatherConfig.maxTurbulence + 1e-6);
-      expect(s.fogDensity).toBeLessThanOrEqual(weatherConfig.maxFogDensity + 1e-6);
-    }
+  it('风速、湍流、雾密度触顶时钳制到上限', () => {
+    const field = createWeather(11, spawn, {
+      ...weatherConfig,
+      maxWindSpeed: 5,
+      maxTurbulence: 0.5,
+      maxFogDensity: 0.001,
+    });
+    const zone = field.zones[0];
+    const sample = field.sample(
+      { x: zone.x, y: 100, z: zone.z },
+      phaseTime(field, 'clear'),
+    );
+    expect(sample.windSpeed).toBe(5);
+    expect(sample.turbulence).toBe(0.5);
+    expect(sample.fogDensity).toBe(0.001);
   });
 });
