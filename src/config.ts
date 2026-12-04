@@ -60,6 +60,14 @@ export const cloudFloorConfig = {
   horizontalDamping: 0.98,
 };
 
+export const audioConfig = {
+  maxSpeed: 55,
+  windBaseHz: 300,
+  windRangeHz: 900,
+  windMaxGain: 0.08,
+  smoothing: 0.15,
+};
+
 export const lighthouseConfig = {
   countMin: 5,
   countMax: 7,

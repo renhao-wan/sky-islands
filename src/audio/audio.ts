@@ -1,14 +1,14 @@
-const MAX_SPEED = 55;
-const WIND_BASE_HZ = 300;
-const WIND_RANGE_HZ = 900;
-const WIND_MAX_GAIN = 0.08;
+import { audioConfig } from '../config';
 
 export function windCutoff(speed: number): number {
-  return WIND_BASE_HZ + Math.min(Math.max(speed, 0) / MAX_SPEED, 1) * WIND_RANGE_HZ;
+  return (
+    audioConfig.windBaseHz +
+    Math.min(Math.max(speed, 0) / audioConfig.maxSpeed, 1) * audioConfig.windRangeHz
+  );
 }
 
 export function windGain(speed: number): number {
-  return Math.min(Math.max(speed, 0) / MAX_SPEED, 1) * WIND_MAX_GAIN;
+  return Math.min(Math.max(speed, 0) / audioConfig.maxSpeed, 1) * audioConfig.windMaxGain;
 }
 
 export interface GameAudio {
@@ -42,34 +42,51 @@ export function createAudio(): GameAudio {
       return null;
     }
 
-    context = new AudioCtor();
-    master = context.createGain();
-    master.gain.value = muted ? 0 : 1;
-    master.connect(context.destination);
+    // AudioContext 创建或建图失败时静默降级（spec 5.6），不能阻断游戏。
+    try {
+      context = new AudioCtor();
+      master = context.createGain();
+      master.gain.value = muted ? 0 : 1;
+      master.connect(context.destination);
 
-    const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) {
-      data[i] = Math.random() * 2 - 1;
+      const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+
+      windFilter = context.createBiquadFilter();
+      windFilter.type = 'lowpass';
+      windFilter.frequency.value = audioConfig.windBaseHz;
+
+      windGainNode = context.createGain();
+      windGainNode.gain.value = 0;
+
+      source.connect(windFilter);
+      windFilter.connect(windGainNode);
+      windGainNode.connect(master);
+      source.start();
+
+      return context;
+    } catch {
+      const failed = context;
+      context = null;
+      master = null;
+      windFilter = null;
+      windGainNode = null;
+      if (failed) {
+        try {
+          void failed.close().catch(() => {});
+        } catch {
+          // 忽略关闭失败。
+        }
+      }
+      return null;
     }
-
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-
-    windFilter = context.createBiquadFilter();
-    windFilter.type = 'lowpass';
-    windFilter.frequency.value = WIND_BASE_HZ;
-
-    windGainNode = context.createGain();
-    windGainNode.gain.value = 0;
-
-    source.connect(windFilter);
-    windFilter.connect(windGainNode);
-    windGainNode.connect(master);
-    source.start();
-
-    return context;
   };
 
   const tone = (
@@ -144,7 +161,7 @@ export function createAudio(): GameAudio {
     unlock(): void {
       const created = ensureContext();
       if (created && created.state === 'suspended') {
-        void created.resume();
+        void created.resume().catch(() => {});
       }
     },
     setSpeed(speed: number): void {
@@ -152,8 +169,8 @@ export function createAudio(): GameAudio {
         return;
       }
       const now = context.currentTime;
-      windFilter.frequency.setTargetAtTime(windCutoff(speed), now, 0.15);
-      windGainNode.gain.setTargetAtTime(windGain(speed), now, 0.15);
+      windFilter.frequency.setTargetAtTime(windCutoff(speed), now, audioConfig.smoothing);
+      windGainNode.gain.setTargetAtTime(windGain(speed), now, audioConfig.smoothing);
     },
     playIgnite(): void {
       if (!context) {

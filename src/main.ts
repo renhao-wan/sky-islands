@@ -30,6 +30,8 @@ const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
 const sites = pickLighthouseSites(seed, spawn);
 const hud = createHud(document.body, { onResume: () => controller.lock() });
 const audio = createAudio();
+// 与开始点击同一手势解锁音频；unlock 幂等，onStart 中的调用作为兜底。
+document.getElementById('start-screen')?.addEventListener('click', () => audio.unlock());
 const manager = createLighthouseManager(engine.scene, sites, {
   onIgnite: () => audio.playIgnite(),
   onComplete: () => {
@@ -55,8 +57,8 @@ engine.onUpdate((dt) => {
 setupStartScreen(
   controller,
   () => {
-    audio.unlock();
     manager.game.start();
+    audio.unlock();
   },
   () => shouldShowOnUnlock(manager.game.phase),
 );
