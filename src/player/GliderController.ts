@@ -18,10 +18,17 @@ import {
   clampCameraToGround,
   nextViewMode,
   thirdPersonCameraOffset,
+  thirdPersonPitchOffset,
   type ViewMode,
 } from './viewMode';
 
 const flightConfig = playerConfig.flight;
+
+/** 第三人称机位：距离与抬高量。抬高后视线同步下压，机身仍在画面中央。 */
+const viewOffset = {
+  distance: playerConfig.view.thirdDistance,
+  height: playerConfig.view.thirdHeight,
+};
 
 export class GliderController {
   readonly controls: PointerLockControls;
@@ -47,6 +54,8 @@ export class GliderController {
   private modelPitch = 0;
   private elapsed = 0;
   private appliedRoll = 0;
+  /** 第三人称当前叠加在视线上的俯角，切换视角时要原样扣回来。 */
+  private appliedPitchOffset = 0;
   private currentFov: number;
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.keys.add(event.code);
@@ -97,6 +106,11 @@ export class GliderController {
 
   toggleView(): void {
     this.viewMode = nextViewMode(this.viewMode);
+    // 第一人称不该带着第三人称的俯视补偿，切过去时把视线还原。
+    if (this.viewMode === 'first') {
+      this.shiftCameraPitch(-this.appliedPitchOffset);
+      this.appliedPitchOffset = 0;
+    }
     this.updateView();
   }
 
@@ -238,17 +252,41 @@ export class GliderController {
     this.appliedRoll = 0;
   }
 
+  /** 在相机当前俯仰上叠加一个角度，用于切换视角时还原/补上俯视补偿。 */
+  private shiftCameraPitch(delta: number): void {
+    if (delta === 0) return;
+    this.cameraEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
+    this.cameraEuler.x += delta;
+    this.camera.quaternion.setFromEuler(this.cameraEuler);
+  }
+
+  /**
+   * 第三人称把视线下压一个俯角：相机抬高后视线正好穿过机身，
+   * 机身留在画面中央，同时看到的是机翼上表面而不是翼底。
+   * 先扣掉上一帧叠加的俯角得到玩家自己的俯仰，限制后再叠加新的俯角，
+   * 鼠标转视角的增量因此不会丢失，也不会逐帧累积下沉。
+   */
+  private applyThirdPersonPitch(): void {
+    const offset = thirdPersonPitchOffset(viewOffset);
+    this.cameraEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
+    this.cameraEuler.x -= this.appliedPitchOffset;
+    const limit = Math.PI / 2 - 0.1;
+    this.cameraEuler.x =
+      Math.max(-limit, Math.min(limit, this.cameraEuler.x)) + offset;
+    this.camera.quaternion.setFromEuler(this.cameraEuler);
+    this.appliedPitchOffset = offset;
+  }
+
   // 物理位置始终是 playerPosition；相机只是它的观察者。
   // 第三人称对「相对机身的偏移」做平滑，机身因此固定在画面正中；
   // 第一人称回到玩家眼睛位置。
   private updateView(dt = 0): void {
     if (this.viewMode === 'third') {
+      // 先压视线再算机位：机身仍落在画面正中，相机则在机翼上方。
+      this.applyThirdPersonPitch();
       const desiredOffset = thirdPersonCameraOffset(
         this.camera.quaternion,
-        {
-          distance: playerConfig.view.thirdDistance,
-          height: playerConfig.view.thirdHeight,
-        },
+        viewOffset.distance,
         this.desiredCamera,
       );
       if (dt > 0) {

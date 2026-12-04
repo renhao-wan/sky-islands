@@ -14,18 +14,27 @@ export function nextViewMode(mode: ViewMode): ViewMode {
 }
 
 /**
- * 第三人称相机相对机身的偏移：沿视线反向后退，再沿相机自身 up 抬高。
- * 对「偏移」本身做平滑而不是对世界坐标做平滑，机身才能在屏幕上保持固定位置。
+ * 第三人称相机抬高后，视线需要下压的俯角（弧度，负值表示向下看）。
+ * 抬高多少就下压多少，视线正好穿过机身，机身留在画面正中，
+ * 同时相机处在机翼上方，看到的是翼面上表面。
+ */
+export function thirdPersonPitchOffset(offset: ThirdPersonOffset): number {
+  if (offset.height === 0) return 0;
+  return -Math.atan2(offset.height, offset.distance);
+}
+
+/**
+ * 第三人称相机机位：沿视线反向后退。
+ * 抬高量已由 thirdPersonPitchOffset 体现在视线俯角里，
+ * 机位不再额外上移，视线因此恰好穿过机身，玩家固定在画面正中。
  */
 export function thirdPersonCameraOffset(
   cameraQuaternion: Quaternion,
-  offset: ThirdPersonOffset,
+  distance: number,
   target?: Vector3,
 ): Vector3 {
   const out = target ?? new Vector3();
-  return out
-    .set(0, offset.height, offset.distance)
-    .applyQuaternion(cameraQuaternion);
+  return out.set(0, 0, distance).applyQuaternion(cameraQuaternion);
 }
 
 export type GroundSampler = (x: number, z: number) => { height: number } | null;

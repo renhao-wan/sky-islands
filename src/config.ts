@@ -75,8 +75,9 @@ export const playerConfig = {
   groundAssist: { range: 26, strength: 0.85 },
   view: {
     thirdDistance: 12,
-    // 相机与机身同高：滑翔机正好落在画面正中，抬头低头都不偏移。
-    thirdHeight: 0,
+    // 相机抬到机翼上方，看到的是翼面上表面而不是翼底。
+    // 视线会同步下压同等角度（thirdPersonPitchOffset），机身仍留在画面中央。
+    thirdHeight: 2.2,
     // 模型原点相对玩家位置：翼面在头顶，飞行员与 A 字架挂在下方。
     modelOffsetY: -0.2,
     // 第三人称相机与岛面之间保留的最小高度，防止贴山飞行时钻入地形。
