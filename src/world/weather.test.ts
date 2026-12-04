@@ -188,6 +188,36 @@ describe('飓风切向风', () => {
   });
 });
 
+describe('飓风带边界连续性', () => {
+  it('横穿带边界时局部雪、下沉与雾密度平滑过渡', () => {
+    const field = createWeather(11, spawn);
+    const zone = field.zones[0];
+    const time = phaseTime(field, 'clear');
+    const step = 0.25;
+    const start = zone.radius + 2;
+    const end = zone.radius - 2;
+    const at = (distance: number) =>
+      field.sample({ x: zone.x + distance, y: 400, z: zone.z }, time);
+
+    let previous = at(start);
+    expect(previous.precipitation).toBe('snow');
+    for (let distance = start - step; distance >= end; distance -= step) {
+      const current = at(distance);
+      // 旧实现刚进带就把局部雪清零，这里会出现接近 1 的跳变。
+      expect(
+        Math.abs(current.precipitationIntensity - previous.precipitationIntensity),
+      ).toBeLessThanOrEqual(0.05);
+      expect(Math.abs(current.sinkBoost - previous.sinkBoost)).toBeLessThanOrEqual(
+        0.05,
+      );
+      expect(Math.abs(current.fogDensity - previous.fogDensity)).toBeLessThanOrEqual(
+        0.0005,
+      );
+      previous = current;
+    }
+  });
+});
+
 describe('snowStrengthAt', () => {
   it('雪线以下为 0，以上满强度，中间线性', () => {
     expect(snowStrengthAt(100)).toBe(0);

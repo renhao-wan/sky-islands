@@ -326,18 +326,19 @@ export function createWeather(
       sinkBoost = Math.max(sinkBoost, bestStrength * config.sinkBoost.storm);
       fogDensity = Math.max(fogDensity, bestStrength * config.fogDensity.storm);
       lightning = Math.max(lightning, bestStrength);
-      // 飓风带内保持降雨：雨贡献取全局与飓风的较大值，雪贡献清零。
+      // 飓风带内保持降雨：雨贡献取全局与飓风的较大值；全局雪贡献
+      // 随 hurricane 强度平滑淡出，避免带边界处硬切。
       rainContribution = Math.max(
         rainContribution,
         bestStrength * config.hurricane.rain,
       );
-      snowContribution = 0;
+      snowContribution *= 1 - bestStrength;
     }
 
-    // 高海拔局部降雪：全局降雨或飓风带内保持降雨，不叠加局部雪；
-    // 非降雨时雪贡献随雨贡献淡出，保证过渡连续。
+    // 高海拔局部降雪：降雨（含飓风带降雨）与局部雪互斥，
+    // 局部雪随雨贡献连续淡出，不再在刚进带时瞬间清零。
     const snow = snowStrengthAt(position.y, config);
-    if (bestStrength <= 0 && snow > 0 && rainContribution < 1) {
+    if (snow > 0 && rainContribution < 1) {
       const localSnow = snow * (1 - rainContribution);
       snowContribution = Math.max(snowContribution, localSnow);
       sinkBoost += config.snowSink * localSnow;
