@@ -2,6 +2,7 @@ import { Euler, Vector3, type PerspectiveCamera } from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { playerConfig } from '../config';
 import type { World } from '../world/World';
+import type { WeatherSample } from '../world/weather';
 import { applyCloudFloor } from './cloudFloor';
 import {
   createFlightState,
@@ -14,6 +15,7 @@ import {
 import type { GliderModel } from './gliderModel';
 import { resolveIslandCollision } from './physics';
 import { applyCameraRoll, dampFactor, speedFov } from './speed';
+import { applyWeatherToVelocity, turbulenceOffset } from './weatherEffects';
 import {
   clampCameraToGround,
   nextViewMode,
@@ -56,6 +58,10 @@ export class GliderController {
   private appliedRoll = 0;
   /** 第三人称当前叠加在视线上的俯角，切换视角时要原样扣回来。 */
   private appliedPitchOffset = 0;
+  /** 最近一次天气采样；main 用它驱动 HUD、粒子和音效。 */
+  private currentWeather: WeatherSample | null = null;
+  /** 本帧气流颠簸，叠加在机身姿态与相机坡度上。 */
+  private readonly turbulence = { pitch: 0, bank: 0 };
   private currentFov: number;
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.keys.add(event.code);
@@ -77,6 +83,13 @@ export class GliderController {
     glider: GliderModel,
     /** 热气流等外部升力源，返回当前位置的竖直加速度（m/s）。 */
     private readonly sampleLift?: (x: number, y: number, z: number) => number,
+    /** 天气采样，返回 null 表示当前没有天气数据。 */
+    private readonly sampleWeather?: (
+      x: number,
+      y: number,
+      z: number,
+      time: number,
+    ) => WeatherSample | null,
   ) {
     this.camera = camera;
     this.currentFov = camera.fov;
@@ -114,6 +127,10 @@ export class GliderController {
     this.updateView();
   }
 
+  get weather(): WeatherSample | null {
+    return this.currentWeather;
+  }
+
   get speed(): number {
     return Math.hypot(this.velocity.x, this.velocity.z);
   }
@@ -132,6 +149,14 @@ export class GliderController {
   }
 
   update(dt: number): void {
+    this.currentWeather =
+      this.sampleWeather?.(
+        this.position.x,
+        this.position.y,
+        this.position.z,
+        this.elapsed,
+      ) ?? null;
+
     if (!this.controls.isLocked) {
       if (this.appliedRoll !== 0) {
         this.appliedRoll = applyCameraRoll(this.camera, this.appliedRoll, 0);
@@ -187,6 +212,10 @@ export class GliderController {
       this.velocity,
     );
 
+    if (this.currentWeather) {
+      applyWeatherToVelocity(this.velocity, this.currentWeather);
+    }
+
     // 热气流直接抬升竖直速度：平飞穿过柱心也能爬升。
     const lift = this.sampleLift?.(
       this.position.x,
@@ -234,9 +263,17 @@ export class GliderController {
       this.camera.updateProjectionMatrix();
     }
 
+    const turbulence = turbulenceOffset(
+      this.elapsed,
+      this.currentWeather?.turbulence ?? 0,
+    );
+    this.turbulence.pitch = turbulence.pitch;
+    this.turbulence.bank = turbulence.bank;
+
     // 相机坡度跟随机身坡度，座舱视角里地平线随压坡一起倾斜。
     const previousRoll = this.appliedRoll;
-    const nextRoll = previousRoll + (this.flight.bank - previousRoll) * frame;
+    const nextRoll =
+      previousRoll + (this.flight.bank + this.turbulence.bank - previousRoll) * frame;
     this.appliedRoll = applyCameraRoll(this.camera, previousRoll, nextRoll);
 
     this.updateView(dt);
@@ -328,8 +365,10 @@ export class GliderController {
         this.velocity.y,
         Math.max(Math.hypot(this.velocity.x, this.velocity.z), 0.001),
       );
-      this.modelBank += (this.flight.bank + wobbleBank - this.modelBank) * frame;
-      this.modelPitch += (pathPitch + wobblePitch - this.modelPitch) * frame;
+      this.modelBank +=
+        (this.flight.bank + wobbleBank + this.turbulence.bank - this.modelBank) * frame;
+      this.modelPitch +=
+        (pathPitch + wobblePitch + this.turbulence.pitch - this.modelPitch) * frame;
     }
 
     this.modelEuler.set(this.modelPitch, this.modelYaw, this.modelBank, 'YXZ');
