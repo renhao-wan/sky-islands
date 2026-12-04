@@ -39,6 +39,7 @@ export function createHud(container: HTMLElement): Hud {
     'inset:0',
     'z-index:30',
     'display:none',
+    'pointer-events:auto',
     'align-items:center',
     'justify-content:center',
     'background:radial-gradient(circle at 50% 45%,rgba(24,44,66,0.35),rgba(8,14,22,0.72))',
