@@ -29,6 +29,8 @@ export function setupStartScreen(
     if (hint) {
       hint.textContent = '无法锁定鼠标，请再点一次或检查浏览器权限';
     }
+    // 锁定失败时确保开始遮罩可见，否则玩家会失去重新锁定的入口。
+    screen.classList.remove('hidden');
   };
   const clearHint = (): void => {
     if (hint) {
