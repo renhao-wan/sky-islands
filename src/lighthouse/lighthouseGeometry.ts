@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -7,12 +6,13 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  NormalBlending,
   ShaderMaterial,
 } from 'three';
 import { lighthouseConfig } from '../config';
 
-const DIM_BEAM = new Color('#9fc7ff');
-const LIT_BEAM = new Color('#ffcf8a');
+const DIM_BEAM = new Color(lighthouseConfig.beamDimColor);
+const LIT_BEAM = new Color(lighthouseConfig.beamLitColor);
 
 const beamVertex = `
   varying float vH;
@@ -84,11 +84,12 @@ export function createLighthouseVisual(): LighthouseVisual {
     fragmentShader: beamFragment,
     uniforms: {
       uColor: { value: DIM_BEAM.clone() },
-      uOpacity: { value: 0.05 },
+      uOpacity: { value: cfg.beamDimOpacity },
     },
     transparent: true,
     depthWrite: false,
-    blending: AdditiveBlending,
+    // 加色混合在亮天空上会向白色饱和，改用普通混合保证远近与明暗背景下都有对比。
+    blending: NormalBlending,
     side: DoubleSide,
   });
 
@@ -112,9 +113,10 @@ export function createLighthouseVisual(): LighthouseVisual {
 
   const applyLit = (): void => {
     // 通关演出：光柱半径、光柱亮度与灯室亮度一起提升到 1.6 倍。
-    const boost = 1 + completion * 0.6;
+    const boost = 1 + completion * cfg.beamCompletionBoost;
     lampMaterial.emissiveIntensity = litProgress * 8 * boost;
-    beamMaterial.uniforms.uOpacity.value = (0.05 + litProgress * 0.23) * boost;
+    beamMaterial.uniforms.uOpacity.value =
+      (cfg.beamDimOpacity + litProgress * (cfg.beamLitOpacity - cfg.beamDimOpacity)) * boost;
     beamMaterial.uniforms.uColor.value.copy(DIM_BEAM).lerp(LIT_BEAM, litProgress);
     beam.scale.set(boost, 1, boost);
   };

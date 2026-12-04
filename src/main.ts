@@ -49,7 +49,7 @@ engine.onUpdate((dt) => {
   world.update(dt, controller.position);
   manager.update(dt, controller.position);
   hud.setProgress(manager.game.litCount, manager.game.total);
-  audio.setSpeed(controller.speed);
+  audio.setSpeed(controller.controls.isLocked ? controller.speed : 0);
 });
 
 setupStartScreen(

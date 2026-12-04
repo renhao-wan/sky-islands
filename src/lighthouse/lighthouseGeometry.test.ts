@@ -1,3 +1,4 @@
+import { NormalBlending } from 'three';
 import { describe, expect, it } from 'vitest';
 import type {
   BufferGeometry,
@@ -5,6 +6,7 @@ import type {
   MeshStandardMaterial,
   ShaderMaterial,
 } from 'three';
+import { lighthouseConfig } from '../config';
 import { createLighthouseVisual } from './lighthouseGeometry';
 
 describe('createLighthouseVisual', () => {
@@ -31,15 +33,42 @@ describe('createLighthouseVisual', () => {
     expect(() => visual.dispose()).not.toThrow();
   });
 
+  it('未点亮时使用配置的淡蓝光柱参数', () => {
+    const visual = createLighthouseVisual();
+    const beam = visual.group.children[4] as Mesh<BufferGeometry, ShaderMaterial>;
+    expect(beam.material.uniforms.uOpacity.value as number).toBeCloseTo(
+      lighthouseConfig.beamDimOpacity,
+      5,
+    );
+    expect(beam.material.uniforms.uColor.value.getHexString()).toBe('5c9cff');
+    expect(beam.material.blending).toBe(NormalBlending);
+    visual.dispose();
+  });
+
+  it('点亮后光柱变为金色且亮度高于未点亮', () => {
+    const visual = createLighthouseVisual();
+    visual.setLit(1);
+    const beam = visual.group.children[4] as Mesh<BufferGeometry, ShaderMaterial>;
+    expect(beam.material.uniforms.uColor.value.getHexString()).toBe('ffcf8a');
+    expect(beam.material.uniforms.uOpacity.value as number).toBeGreaterThan(
+      lighthouseConfig.beamDimOpacity,
+    );
+    visual.dispose();
+  });
+
   it('通关时灯室与光柱亮度提升到 1.6 倍', () => {
     const visual = createLighthouseVisual();
     visual.setLit(1);
     visual.setCompletion(1);
     const lamp = visual.group.children[2] as Mesh<BufferGeometry, MeshStandardMaterial>;
     const beam = visual.group.children[4] as Mesh<BufferGeometry, ShaderMaterial>;
-    expect(lamp.material.emissiveIntensity).toBeCloseTo(12.8, 5);
-    expect(beam.material.uniforms.uOpacity.value as number).toBeCloseTo(0.448, 5);
-    expect(beam.scale.x).toBeCloseTo(1.6, 5);
+    const expectedBoost = 1 + lighthouseConfig.beamCompletionBoost;
+    expect(lamp.material.emissiveIntensity).toBeCloseTo(8 * expectedBoost, 5);
+    expect(beam.material.uniforms.uOpacity.value as number).toBeCloseTo(
+      lighthouseConfig.beamLitOpacity * expectedBoost,
+      5,
+    );
+    expect(beam.scale.x).toBeCloseTo(expectedBoost, 5);
     visual.dispose();
   });
 });
