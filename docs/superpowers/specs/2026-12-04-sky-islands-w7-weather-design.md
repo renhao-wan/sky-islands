@@ -42,7 +42,7 @@ W1–W6 已经完成程序化岛群、流式加载、云海、昼夜、灯塔与
 
 ### 3.2 局部修正
 
-- **雪线**：玩家高度 220 m 起出现局部飘雪，320 m 达到满强度。全局 `snow` 阶段则全图下雪。全局降雨阶段或飓风带内保持降雨，不叠加局部雪。
+- **雪线**：玩家高度 220 m 起出现局部飘雪，320 m 达到满强度。全局 `snow` 阶段则全图下雪。全局降雨阶段或飓风带内保持降雨，不叠加局部雪；进入飓风带时局部雪随强度连续淡出，边界处不会瞬间清零。
 - **飓风带**：3–5 个圆形区域，半径 170–240 m，中心与出生点水平距离至少 400 m。带内叠加切向风、强湍流、暴雨与闪电；远处能看到暗色云柱。
 
 ### 3.3 飞行影响
@@ -167,7 +167,17 @@ export function turbulenceOffset(
 ```ts
 export interface WeatherVisuals {
   group: Group;
-  update(sample: WeatherSample, cameraPosition: Vector3, time: number): void;
+  /**
+   * @param playerVelocity 玩家速度；缺省按 0 处理（调试/旧调用兼容）。
+   * @param dt 本帧时长（秒）；缺省时用内部相邻 time 差兜底并 clamp 到 [0, 0.1]。
+   */
+  update(
+    sample: WeatherSample,
+    cameraPosition: Vector3,
+    time: number,
+    playerVelocity?: Vector3,
+    dt?: number,
+  ): void;
   dispose(): void;
 }
 
@@ -177,8 +187,8 @@ export function createWeatherVisuals(
 ): WeatherVisuals;
 ```
 
-- **雨**：`LineSegments` + `ShaderMaterial`，约 1800 条，分布在相机周围 60×44×60 的盒子里。几何只存每个顶点的 0..1 随机种子和 `aEndpoint`（0/1，区分线段两端）；顶点着色器用 `mod(seed·box + velocity·uTime, box) − box/2` 求位置，速度 =「风 − 玩家速度」，再沿速度方向把第二端点后移 1.4 m——风把雨丝吹斜，玩家速度把雨丝拉长。CPU 每帧只更新 uniform，不重写、不上传顶点。
-- **雪**：`Points` + `ShaderMaterial`，约 2500 个，盒子 80×52×80；同样用种子 + `uTime` 在顶点着色器算位置（下落 2.4 m/s 并带水平飘动），`gl_PointSize = size·(300/−mvPosition.z)` 做距离衰减，片元用 `gl_PointCoord` 画圆形软点。
+- **雨**：`LineSegments` + `ShaderMaterial`，约 1800 条，分布在相机周围 60×44×60 的盒子里。几何只存每个顶点的 0..1 随机种子和 `aEndpoint`（0/1，区分线段两端）；顶点着色器用 `mod(seed·box + uDrift, box) − box/2` 求位置，其中 `uDrift` 是相对速度（风 − 玩家速度，竖直含下落速度）的逐帧积分（`drift += velocity·dt`），再沿当前速度方向把第二端点后移 1.4 m——风把雨丝吹斜，玩家速度把雨丝拉长。CPU 每帧只更新 uniform，不重写、不上传顶点。用积分而不是「瞬时速度 × 绝对时间」，玩家转弯/加减速时不会出现 `t·dv/dt` 项导致的整场粒子跳变。
+- **雪**：`Points` + `ShaderMaterial`，约 2500 个，盒子 80×52×80；同样用种子 + 累积 `uDrift` 在顶点着色器算位置（下落 2.4 m/s），并叠加基于绝对时间的周期水平飘动；`gl_PointSize = size·(300/−mvPosition.z)` 做距离衰减，片元用 `gl_PointCoord` 画圆形软点。雨雪下落速度不同，各自维护独立的 drift 累积。
 - 两套几何都跟随相机移动，只有对应降水类型可见，透明度由混合后的 `precipitationIntensity` 驱动。粒子盒以相机为中心、半径约 30 m，不在相机后方的少量顶点可接受，不额外做视锥剔除。
 - **飓风带**：每个带一根半透明深灰圆柱（半径等于带半径，高 420，底在 y=0，颜色 `#3a4759`、基础不透明度 0.2，1600 m 内可见）；远处作为暗色云柱辨识。
 - 所有粒子材质 `depthWrite: false`、`transparent: true`，不参与后处理之外的额外 pass。
@@ -327,8 +337,9 @@ export const weatherConfig = {
   - 风按向量叠加到水平速度
   - 额外下沉从竖直速度中扣除
   - `turbulenceOffset` 在 strength 0 时为 0，幅度随 strength 增长且连续
-- `hud.test.ts`：天气文字格式化与风向角归一化（0–360）
-- 渲染层只测可抽出的纯函数（雾密度逼近、闪电间隔），不测 WebGL 对象。
+- `weatherLabel.test.ts`：五种天气文案、`hurricane > 0.15` 与 `lightning > 0.4` 两条飓风分支、文本格式化
+- `hud.test.ts`：风向角归一化（0–360）
+- 渲染层只测可抽出的纯函数（雾密度逼近、闪电间隔、`advanceDrift` / `particleVelocity`）；`weatherVisuals.test.ts` 在 Node 里构造 three 对象（不创建 WebGL 上下文），只断言 uniform 与顶点缓冲不被重写。
 
 ## 七、验收标准
 
