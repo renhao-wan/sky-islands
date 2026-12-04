@@ -3,9 +3,9 @@ import { Vector3, type Quaternion } from 'three';
 export type ViewMode = 'first' | 'third';
 
 export interface ThirdPersonOffset {
-  /** 相机沿视线后退的距离。 */
+  /** 相机沿视线反向后退的距离。 */
   distance: number;
-  /** 相机沿自身上方向抬高的距离，决定玩家在画面中偏低多少。 */
+  /** 相机相对机身抬高的距离，决定视线下压的俯角。 */
   height: number;
 }
 
