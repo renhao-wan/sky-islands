@@ -33,6 +33,15 @@ describe('createLighthouseVisual', () => {
     expect(() => visual.dispose()).not.toThrow();
   });
 
+  it('塔顶与灯室位置由配置的塔高推导', () => {
+    const visual = createLighthouseVisual();
+    const lamp = visual.group.children[2] as Mesh;
+    const roof = visual.group.children[3] as Mesh;
+    expect(lamp.position.y).toBeCloseTo(lighthouseConfig.towerHeight - 2.1, 5);
+    expect(roof.position.y).toBeCloseTo(lighthouseConfig.towerHeight + 0.4, 5);
+    visual.dispose();
+  });
+
   it('未点亮时使用配置的淡蓝光柱参数', () => {
     const visual = createLighthouseVisual();
     const beam = visual.group.children[4] as Mesh<BufferGeometry, ShaderMaterial>;

@@ -85,8 +85,11 @@ export const lighthouseConfig = {
   beamDimOpacity: 0.55,
   beamLitOpacity: 0.62,
   beamCompletionBoost: 0.6,
+  visibleRange: 1500,
+  litFadeSeconds: 0.4,
   particleCount: 120,
   particleLife: 1.5,
+  particleLoopPeriod: 2,
   completionSeconds: 4,
   cloudDissolveRadius: 6000,
 };

@@ -14,10 +14,11 @@ const vertexShader = `
   uniform float uStart;
   uniform float uLife;
   uniform float uLoop;
+  uniform float uLoopPeriod;
   attribute vec3 aSeed;
   varying float vAlpha;
   void main() {
-    float age = uLoop > 0.5 ? mod(uTime - uStart, uLife * 2.0) : uTime - uStart;
+    float age = uLoop > 0.5 ? mod(uTime - uStart, uLoopPeriod) : uTime - uStart;
     float t = clamp(age / uLife, 0.0, 1.0);
     vec3 p = aSeed * age;
     p.y -= 4.9 * age * age;
@@ -38,6 +39,8 @@ const fragmentShader = `
     if (d > 0.5) discard;
     float edge = smoothstep(0.5, 0.3, d);
     gl_FragColor = vec4(uColor, vAlpha * uOpacity * edge);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -74,6 +77,7 @@ export function createLighthouseParticles(count: number, seed: number): Lighthou
       uStart: { value: -1000 },
       uLife: { value: lighthouseConfig.particleLife },
       uLoop: { value: 0 },
+      uLoopPeriod: { value: lighthouseConfig.particleLoopPeriod },
       uColor: { value: new Color('#ffd9a0') },
       uOpacity: { value: 0.9 },
     },

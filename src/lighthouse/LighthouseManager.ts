@@ -5,9 +5,6 @@ import { createLighthouseGame, type LighthouseGame } from './gameState';
 import { createLighthouseVisual, type LighthouseVisual } from './lighthouseGeometry';
 import type { LighthouseSite } from './placement';
 
-const VISIBLE_RANGE = 1500;
-const LIT_FADE_SECONDS = 0.4;
-
 interface Vec3 {
   x: number;
   y: number;
@@ -76,7 +73,10 @@ export function createLighthouseManager(
       for (let i = 0; i < visuals.length; i++) {
         const target = game.isLit(i) ? 1 : 0;
         if (litProgress[i] < target) {
-          litProgress[i] = Math.min(1, litProgress[i] + dt / LIT_FADE_SECONDS);
+          litProgress[i] = Math.min(
+            1,
+            litProgress[i] + dt / lighthouseConfig.litFadeSeconds,
+          );
         }
         visuals[i].setLit(litProgress[i]);
         particles[i].update(time);
@@ -108,7 +108,7 @@ export function createLighthouseManager(
           Math.hypot(
             site.position.x - playerPosition.x,
             site.position.z - playerPosition.z,
-          ) < VISIBLE_RANGE,
+          ) < lighthouseConfig.visibleRange,
       );
       if (near !== visible) {
         visible = near;

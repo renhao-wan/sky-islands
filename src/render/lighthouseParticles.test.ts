@@ -1,5 +1,6 @@
 import { ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
+import { lighthouseConfig } from '../config';
 import { createLighthouseParticles } from './lighthouseParticles';
 
 describe('createLighthouseParticles', () => {
@@ -17,6 +18,13 @@ describe('createLighthouseParticles', () => {
     particles.setLoop(true);
     expect(material.uniforms.uStart.value).toBe(12.5);
     expect(material.uniforms.uLoop.value).toBe(1);
+    particles.dispose();
+  });
+
+  it('循环周期读取配置', () => {
+    const particles = createLighthouseParticles(16, 3);
+    const material = particles.points.material as ShaderMaterial;
+    expect(material.uniforms.uLoopPeriod.value).toBe(lighthouseConfig.particleLoopPeriod);
     particles.dispose();
   });
 

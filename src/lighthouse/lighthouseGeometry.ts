@@ -29,6 +29,8 @@ const beamFragment = `
   void main() {
     float a = uOpacity * smoothstep(0.0, 0.08, vH) * (1.0 - smoothstep(0.72, 1.0, vH));
     gl_FragColor = vec4(uColor, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -98,11 +100,11 @@ export function createLighthouseVisual(): LighthouseVisual {
   const wall = new Mesh(wallGeometry, wallMaterial);
   wall.position.y = 9.4;
   const lamp = new Mesh(lampGeometry, lampMaterial);
-  lamp.position.y = 15.9;
+  lamp.position.y = cfg.towerHeight - 2.1;
   const roof = new Mesh(roofGeometry, roofMaterial);
-  roof.position.y = 18.4;
+  roof.position.y = cfg.towerHeight + 0.4;
   const beam = new Mesh(beamGeometry, beamMaterial);
-  beam.position.y = 15.9 + cfg.beamHeight / 2;
+  beam.position.y = lamp.position.y + cfg.beamHeight / 2;
   beam.renderOrder = 3;
 
   group.add(stone, wall, lamp, roof, beam);
