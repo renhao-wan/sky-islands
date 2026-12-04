@@ -30,7 +30,7 @@ export const terrainConfig = {
   blend: 0.02,
   colors: {
     sand: '#e8d5a3' as ColorRepresentation,
-    grass: '#8fbc5a' as ColorRepresentation,
+    grass: '#7fa952' as ColorRepresentation,
     rock: '#8a7f72' as ColorRepresentation,
     snow: '#f5f7fa' as ColorRepresentation,
     skirtDeep: '#7a6a56' as ColorRepresentation,
@@ -54,7 +54,8 @@ export const playerConfig = {
   view: {
     thirdDistance: 12,
     thirdHeight: 4.5,
-    modelOffsetY: -1.2,
+    // 模型原点相对玩家位置：翼面在头顶，飞行员与 A 字架挂在下方。
+    modelOffsetY: -0.2,
     // 第三人称相机与岛面之间保留的最小高度，防止贴山飞行时钻入地形。
     cameraGroundMargin: 0.9,
   },
@@ -139,7 +140,9 @@ export const renderConfig = {
   },
   scatter: {
     maxDistance: 1100,
-    treeRatio: 0.7,
+    treeRatio: 0.5,
+    bushRatio: 0.2,
+    grassPerIsland: 80,
     minScale: 0.6,
     maxScale: 1.4,
   },

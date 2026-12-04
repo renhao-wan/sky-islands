@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { IslandSpec } from './cellHash';
 import { terrainConfig } from '../config';
 import { createHeightSampler, type HeightSampler } from './heightfield';
+import { PerlinNoise } from './noise';
 import { colorForHeight } from './terrainColor';
 import { LOD_SEGMENTS, type LodLevel } from './lod';
 import { islandContourScale } from './contour';
@@ -115,13 +116,30 @@ function buildTerrainGeometry(
   }
 
   const heightScale = maxY > 0 ? maxY : 1;
+  // 用低频噪声扰动雪线/草线并给表面加上明暗颗粒，
+  // 避免顶点色按高度切出一条条平滑色带，看起来像贴纸。
+  const noise = new PerlinNoise(spec.seed ^ 0x51ed270b);
   const colors = new Float32Array(vertexCount * 3);
   const color = new Color();
+  const rockPatch = new Color(terrainConfig.colors.rock);
   for (let i = 0; i < vertexCount; i++) {
-    colorForHeight(heights[i] / heightScale, color);
-    colors[i * 3] = color.r;
-    colors[i * 3 + 1] = color.g;
-    colors[i * 3 + 2] = color.b;
+    const worldX = spec.centerX + positions[i * 3];
+    const worldZ = spec.centerZ + positions[i * 3 + 2];
+    const wobble = noise.fbm(worldX * 0.05, worldZ * 0.05, 3);
+    const detail = noise.fbm(worldX * 0.28, worldZ * 0.28, 2);
+    const hNorm =
+      heights[i] / heightScale + (wobble - 0.5) * 0.1 + (detail - 0.5) * 0.035;
+    colorForHeight(hNorm, color);
+    // 低海拔草地上偶尔露出岩斑，打破整片纯绿。
+    const patch = noise.fbm(worldX * 0.11 + 37.7, worldZ * 0.11 - 11.3, 2);
+    if (patch > 0.7 && hNorm < 0.6) {
+      color.lerp(rockPatch, Math.min(0.55, (patch - 0.7) * 2.4));
+    }
+    // 低频负责整体明暗，高频负责近看时的细碎颗粒。
+    const tint = (0.88 + wobble * 0.24) * (0.95 + detail * 0.1);
+    colors[i * 3] = color.r * tint;
+    colors[i * 3 + 1] = color.g * tint;
+    colors[i * 3 + 2] = color.b * tint;
   }
 
   const geometry = new BufferGeometry();
@@ -178,6 +196,8 @@ function buildSkirtGeometry(
   const rock = new Color(terrainConfig.colors.rock).multiplyScalar(1.35);
   const deep = new Color(terrainConfig.colors.skirtDeep).multiplyScalar(1.15);
   const color = new Color();
+  // 竖向岩层条纹：按方位角与高度做明暗起伏，避免裙边是一整块渐变。
+  const stripeNoise = new PerlinNoise(spec.seed ^ 0x2c1b3c6d);
 
   const writeVertex = (p: RingPoint): number => {
     const index = positions.length / 3;
@@ -188,6 +208,11 @@ function buildSkirtGeometry(
     } else {
       color.copy(rock).lerp(deep, (t - 0.25) / 0.75);
     }
+    const angle = Math.atan2(p.z, p.x);
+    const streak =
+      Math.sin(angle * 9 + p.y * 0.08) * 0.05 +
+      (stripeNoise.fbm(p.x * 0.06, p.z * 0.06, 2) - 0.5) * 0.14;
+    color.multiplyScalar(1 + streak);
     colors.push(color.r, color.g, color.b);
     return index;
   };
@@ -225,7 +250,8 @@ export function createIslandInstance(spec: IslandSpec, initialLod: LodLevel = 2)
   const sampler = createHeightSampler(spec);
   const material = new MeshStandardMaterial({
     vertexColors: true,
-    flatShading: true,
+    // 128 段的细网格配合平滑法线，避免每个三角面各是一个平色块。
+    flatShading: false,
     roughness: 1,
     metalness: 0,
   });

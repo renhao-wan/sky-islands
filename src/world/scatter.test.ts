@@ -3,9 +3,12 @@ import { Scene, type InstancedMesh } from 'three';
 import { islandSpecForCell } from './cellHash';
 import { islandContourScale } from './contour';
 import {
+  createBushGeometry,
+  createGrassGeometry,
   createRockGeometry,
   createScatterForIsland,
   createTreeGeometry,
+  grassPositions,
   scatterPositions,
 } from './scatter';
 import { createHeightSampler } from './heightfield';
@@ -16,10 +19,10 @@ if (!spec) {
 }
 
 describe('scatterPositions', () => {
-  it('数量由半径推导且落在 10–60', () => {
+  it('数量由半径推导且落在 16–96', () => {
     const items = scatterPositions(spec);
-    expect(items.length).toBeGreaterThanOrEqual(10);
-    expect(items.length).toBeLessThanOrEqual(60);
+    expect(items.length).toBeGreaterThanOrEqual(16);
+    expect(items.length).toBeLessThanOrEqual(96);
   });
 
   it('结果确定', () => {
@@ -36,9 +39,10 @@ describe('scatterPositions', () => {
     }
   });
 
-  it('同时包含树与石', () => {
+  it('同时包含树、灌木与石', () => {
     const kinds = new Set(scatterPositions(spec).map((item) => item.kind));
     expect(kinds.has('tree')).toBe(true);
+    expect(kinds.has('bush')).toBe(true);
     expect(kinds.has('rock')).toBe(true);
   });
 
@@ -67,9 +71,24 @@ describe('scatterPositions', () => {
   });
 });
 
+describe('grassPositions', () => {
+  it('按配置数量生成草簇且结果确定', () => {
+    const grass = grassPositions(spec);
+    expect(grass.length).toBeGreaterThan(0);
+    expect(grass.length).toBeLessThanOrEqual(80);
+    expect(grass.every((item) => item.kind === 'grass')).toBe(true);
+    expect(grass).toEqual(grassPositions(spec));
+  });
+});
+
 describe('几何工厂', () => {
-  it('树与石几何带位置与法线', () => {
-    for (const geo of [createTreeGeometry(), createRockGeometry()]) {
+  it('树、灌木、石与草几何带位置与法线', () => {
+    for (const geo of [
+      createTreeGeometry(),
+      createBushGeometry(),
+      createRockGeometry(),
+      createGrassGeometry(),
+    ]) {
       expect(geo.getAttribute('position').count).toBeGreaterThan(0);
       expect(geo.getAttribute('normal')).toBeDefined();
       geo.dispose();

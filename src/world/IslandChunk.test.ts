@@ -105,9 +105,10 @@ describe('buildIslandGeometry', () => {
       colors.getZ(maxIndex),
     );
     const snow = new Color(terrainConfig.colors.snow);
-    expect(Math.abs(actual.r - snow.r)).toBeLessThan(1e-3);
-    expect(Math.abs(actual.g - snow.g)).toBeLessThan(1e-3);
-    expect(Math.abs(actual.b - snow.b)).toBeLessThan(1e-3);
+    // 顶点色带低频明暗噪声，允许约 12% 的偏差，但最高点仍应是雪色。
+    expect(Math.abs(actual.r - snow.r)).toBeLessThan(0.12);
+    expect(Math.abs(actual.g - snow.g)).toBeLessThan(0.12);
+    expect(Math.abs(actual.b - snow.b)).toBeLessThan(0.12);
   });
 
   it('所有裙边三角形朝下，横向面朝外', () => {
@@ -158,7 +159,8 @@ describe('createIslandInstance', () => {
     expect(instance.geometries[2]).not.toBeNull();
     expect(instance.mesh.material).toBe(instance.material);
     expect(instance.material.vertexColors).toBe(true);
-    expect(instance.material.flatShading).toBe(true);
+    // 细网格用平滑法线，避免每个三角面各是一块平色。
+    expect(instance.material.flatShading).toBe(false);
     disposeIsland(instance);
   });
 });
