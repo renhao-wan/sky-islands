@@ -29,6 +29,19 @@ export function dampFactor(dt: number, k: number): number {
 
 const ROLL_AXIS = new Vector3(0, 0, 1);
 const rollQuat = new Quaternion();
+const YAW_AXIS = new Vector3(0, 1, 0);
+const yawQuat = new Quaternion();
+
+/**
+ * 绕世界 Y 轴转动相机。用四元数预乘而不是 YXZ 欧拉分解后再把 z 归零，
+ * 已施加的 roll 因此原样保留——roll 平滑器的状态不能在转弯时被重置。
+ */
+export function rotateCameraYaw(
+  camera: Pick<Camera, 'quaternion'>,
+  radians: number,
+): void {
+  camera.quaternion.premultiply(yawQuat.setFromAxisAngle(YAW_AXIS, radians));
+}
 
 export function applyCameraRoll(
   camera: Pick<Camera, 'quaternion'>,

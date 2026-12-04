@@ -1,6 +1,12 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { applyCameraRoll, dampFactor, speedFov, targetRoll } from './speed';
+import {
+  applyCameraRoll,
+  dampFactor,
+  rotateCameraYaw,
+  speedFov,
+  targetRoll,
+} from './speed';
 
 const fovCfg = { baseFov: 60, maxFov: 72, speedForMaxFov: 55 };
 const rollCfg = { maxRoll: (8 * Math.PI) / 180, speedForMaxRoll: 18 };
@@ -74,5 +80,37 @@ describe('applyCameraRoll', () => {
       camera.quaternion,
     );
     expect(afterForward.angleTo(forward)).toBeCloseTo(0, 6);
+  });
+});
+
+describe('rotateCameraYaw', () => {
+  it('绕世界 Y 轴水平转向，只改 yaw', () => {
+    const camera = {
+      quaternion: new Quaternion().setFromEuler(new Euler(0.3, 0.8, 0, 'YXZ')),
+    };
+    rotateCameraYaw(camera, 0.4);
+    const euler = new Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+    expect(euler.y).toBeCloseTo(1.2, 6);
+    expect(euler.x).toBeCloseTo(0.3, 6);
+    expect(euler.z).toBeCloseTo(0, 6);
+  });
+
+  it('压坡转弯时保留已施加的 roll', () => {
+    const camera = {
+      quaternion: new Quaternion().setFromEuler(new Euler(0.2, 0.5, 0, 'YXZ')),
+    };
+    applyCameraRoll(camera, 0, 0.35);
+    const rollBefore = new Euler().setFromQuaternion(
+      camera.quaternion,
+      'YXZ',
+    ).z;
+    expect(rollBefore).toBeCloseTo(0.35, 6);
+
+    rotateCameraYaw(camera, 0.6);
+
+    const after = new Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+    // roll 是平滑器的状态，转弯不能把它清零，否则每帧都从 0 重新起步。
+    expect(after.z).toBeCloseTo(rollBefore, 6);
+    expect(after.y).toBeCloseTo(1.1, 6);
   });
 });

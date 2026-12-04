@@ -85,6 +85,9 @@ export const playerConfig = {
     cameraGroundMargin: 0.9,
     // 相机弹簧跟随速度：转向时镜头平滑跟上，机身仍在画面中央。
     cameraFollowRate: 12,
+    // 相机跟随机身坡度倾斜的比例。完全跟随（1.0）时机身相对画面反而看不出
+    // 倾斜，0.35 让地平线明显侧倾，同时保留机身压坡的姿态读数。
+    cameraRollScale: 0.35,
   },
   collision: {
     // 一帧内地形升高不超过该值视为顺坡爬升，超过则按侧壁撞回。

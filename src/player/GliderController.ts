@@ -14,7 +14,7 @@ import {
 } from './flight';
 import type { GliderModel } from './gliderModel';
 import { resolveIslandCollision } from './physics';
-import { applyCameraRoll, dampFactor, speedFov } from './speed';
+import { applyCameraRoll, dampFactor, rotateCameraYaw, speedFov } from './speed';
 import { applyWeatherToVelocity, turbulenceOffset } from './weatherEffects';
 import {
   clampCameraToGround,
@@ -272,22 +272,22 @@ export class GliderController {
     this.turbulence.bank = turbulence.bank;
 
     // 相机坡度跟随机身坡度，座舱视角里地平线随压坡一起倾斜。
+    // 目标只取机身坡度的一部分：完全跟随会让机身相对画面变平，看不到压坡。
+    const targetRoll =
+      this.flight.bank * playerConfig.view.cameraRollScale +
+      this.turbulence.bank;
     const previousRoll = this.appliedRoll;
     const nextRoll =
-      previousRoll + (this.flight.bank + this.turbulence.bank - previousRoll) * frame;
+      previousRoll + (targetRoll - previousRoll) * frame;
     this.appliedRoll = applyCameraRoll(this.camera, previousRoll, nextRoll);
 
     this.updateView(dt);
   }
 
   // 绕世界 Y 轴转相机。PointerLockControls 的朝向用 YXZ 分解，
-  // 坡度不会被这一步吃掉；这里顺手清掉 z 分量，交给 applyCameraRoll 统一管理。
+  // 坡度不会被这一步吃掉；roll 的平滑状态原样保留，交给 applyCameraRoll 统一管理。
   private yawCamera(radians: number): void {
-    this.cameraEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
-    this.cameraEuler.y += radians;
-    this.cameraEuler.z = 0;
-    this.camera.quaternion.setFromEuler(this.cameraEuler);
-    this.appliedRoll = 0;
+    rotateCameraYaw(this.camera, radians);
   }
 
   /** 在相机当前俯仰上叠加一个角度，用于切换视角时还原/补上俯视补偿。 */
