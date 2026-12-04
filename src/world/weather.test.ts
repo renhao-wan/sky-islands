@@ -80,11 +80,15 @@ describe('WeatherField.sample 全局参数', () => {
   it('复用传入的 target 对象', () => {
     const field = createWeather(9, spawn);
     const target = field.sample({ x: 0, y: 100, z: 0 }, 0);
-    const result = field.sample({ x: 0, y: 100, z: 0 }, 60, target);
-    const reference = field.sample({ x: 0, y: 100, z: 0 }, 60);
+    const initialKind = target.kind;
+    const later = weatherConfig.phaseSeconds + 60;
+    const result = field.sample({ x: 0, y: 100, z: 0 }, later, target);
+    const reference = field.sample({ x: 0, y: 100, z: 0 }, later);
     expect(result).toBe(target);
     expect(result.kind).toBe(reference.kind);
-    expect(result.windSpeed).toBe(reference.windSpeed);
+    expect(result.kind).not.toBe(initialKind);
+    expect(result.windX).toBe(reference.windX);
+    expect(result.windZ).toBe(reference.windZ);
   });
 
   it('负时间按 0 处理', () => {
