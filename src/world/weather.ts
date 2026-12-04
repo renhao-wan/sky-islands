@@ -1,3 +1,4 @@
+import type { ColorRepresentation } from 'three';
 import { weatherConfig } from '../config';
 import { mulberry32 } from './noise';
 
@@ -35,12 +36,43 @@ export interface WeatherConfig {
     turbulence: number;
     rain: number;
   };
-  lightning: { intervalMin: number; intervalMax: number; flashSeconds: number };
+  lightning: {
+    intervalMin: number;
+    intervalMax: number;
+    flashSeconds: number;
+    thunderDelayMin: number;
+    thunderDelayMax: number;
+  };
   maxWindSpeed: number;
   maxTurbulence: number;
   maxFogDensity: number;
-  rainParticles: number;
-  snowParticles: number;
+  particles: {
+    rain: {
+      count: number;
+      box: { x: number; y: number; z: number };
+      fallSpeed: number;
+      length: number;
+      opacity: number;
+      color: ColorRepresentation;
+    };
+    snow: {
+      count: number;
+      box: { x: number; y: number; z: number };
+      fallSpeed: number;
+      size: number;
+      sway: number;
+      opacity: number;
+      color: ColorRepresentation;
+    };
+  };
+  hurricaneColumn: {
+    height: number;
+    color: ColorRepresentation;
+    opacity: number;
+    visibleRange: number;
+  };
+  fogApproachRate: number;
+  flashLayer: { zIndex: number; opacity: number };
 }
 
 export interface WeatherSample {

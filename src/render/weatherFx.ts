@@ -4,7 +4,7 @@ import type { WeatherSample } from '../world/weather';
 
 /** 指数雾密度向目标逼近，与帧率无关。 */
 export function approachDensity(current: number, target: number, dt: number): number {
-  const t = 1 - Math.exp(-2 * dt);
+  const t = 1 - Math.exp(-weatherConfig.fogApproachRate * dt);
   return current + (target - current) * t;
 }
 
@@ -53,7 +53,12 @@ export function createWeatherFx(
             weatherConfig.lightning.intervalMin +
             Math.random() *
               (weatherConfig.lightning.intervalMax - weatherConfig.lightning.intervalMin);
-          options.onLightning?.(0.3 + Math.random() * 1.2);
+          options.onLightning?.(
+            weatherConfig.lightning.thunderDelayMin +
+              Math.random() *
+                (weatherConfig.lightning.thunderDelayMax -
+                  weatherConfig.lightning.thunderDelayMin),
+          );
         }
       } else if (flashElapsed < 0) {
         nextStrike = Math.max(nextStrike, 2);
@@ -75,19 +80,20 @@ export function createWeatherFx(
   };
 }
 
-/** 全屏闪电层：独立 DOM，z-index 低于 HUD。 */
+/** 全屏闪电层：独立 DOM，层级低于开始界面与 HUD。 */
 export function createFlashLayer(container: HTMLElement): {
   set(level: number): void;
   dispose(): void;
 } {
   const layer = document.createElement('div');
   layer.style.cssText =
-    'position:fixed;inset:0;z-index:15;pointer-events:none;background:#eaf2ff;opacity:0;';
+    `position:fixed;inset:0;z-index:${weatherConfig.flashLayer.zIndex};` +
+    'pointer-events:none;background:#eaf2ff;opacity:0;';
   container.appendChild(layer);
   return {
     set(level: number): void {
       const clamped = Math.max(0, Math.min(1, level));
-      layer.style.opacity = String(clamped * 0.55);
+      layer.style.opacity = String(clamped * weatherConfig.flashLayer.opacity);
     },
     dispose(): void {
       layer.remove();

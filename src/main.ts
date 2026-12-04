@@ -107,7 +107,12 @@ engine.onUpdate((dt) => {
   controller.update(dt);
   const weatherSample = controller.weather;
   if (weatherSample) {
-    weatherVisuals.update(weatherSample, engine.camera.position, elapsed);
+    weatherVisuals.update(
+      weatherSample,
+      engine.camera.position,
+      elapsed,
+      controller.velocity,
+    );
     flashLayer.set(weatherFx.update(weatherSample, dt));
     hud.setWeather(
       formatWeatherText(weatherLabel(weatherSample), weatherSample.windSpeed),

@@ -12,7 +12,7 @@ export function windGain(speed: number): number {
 }
 
 export function rainGain(rain: number): number {
-  return Math.min(Math.max(rain, 0), 1) * 0.05;
+  return Math.min(Math.max(rain, 0), 1) * audioConfig.rainMaxGain;
 }
 
 export interface GameAudio {

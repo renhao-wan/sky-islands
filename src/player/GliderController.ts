@@ -40,7 +40,8 @@ export class GliderController {
   private readonly glider: GliderModel;
   private readonly playerPosition = new Vector3();
   private readonly keys = new Set<string>();
-  private readonly velocity = new Vector3();
+  /** 当前速度（含风与下沉）；天气粒子用它把雨丝按玩家速度拉长。 */
+  readonly velocity = new Vector3();
   private readonly heading = new Vector3();
   private readonly desiredCamera = new Vector3();
   /** 对「相机相对机身的偏移」做弹簧平滑，机身才能固定在画面正中。 */

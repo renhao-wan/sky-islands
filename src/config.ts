@@ -120,6 +120,8 @@ export const audioConfig = {
   windBaseHz: 300,
   windRangeHz: 900,
   windMaxGain: 0.08,
+  // 雨声最大增益（雨强 1 时）。
+  rainMaxGain: 0.05,
   smoothing: 0.15,
 };
 
@@ -177,13 +179,50 @@ export const weatherConfig = {
     turbulence: 1,
     rain: 1,
   },
-  lightning: { intervalMin: 4, intervalMax: 9, flashSeconds: 0.12 },
+  lightning: {
+    intervalMin: 4,
+    intervalMax: 9,
+    flashSeconds: 0.12,
+    // 雷声相对闪光的随机延迟。
+    thunderDelayMin: 0.3,
+    thunderDelayMax: 1.5,
+  },
   // 所有天气叠加后的上限，保证可控。
   maxWindSpeed: 30,
   maxTurbulence: 1.4,
   maxFogDensity: 0.003,
-  rainParticles: 1800,
-  snowParticles: 2500,
+  particles: {
+    rain: {
+      count: 1800,
+      // 以相机为中心的粒子盒，半径 30 m；CPU 每帧只更新 uniform。
+      box: { x: 60, y: 44, z: 60 },
+      fallSpeed: 55,
+      length: 1.4,
+      opacity: 0.5,
+      color: '#bcd6ee' as ColorRepresentation,
+    },
+    snow: {
+      count: 2500,
+      box: { x: 80, y: 52, z: 80 },
+      fallSpeed: 2.4,
+      size: 0.55,
+      // 雪花水平飘动幅度，m。
+      sway: 0.35,
+      opacity: 0.85,
+      color: '#ffffff' as ColorRepresentation,
+    },
+  },
+  // 远处可辨识的暗色云柱。
+  hurricaneColumn: {
+    height: 420,
+    color: '#3a4759' as ColorRepresentation,
+    opacity: 0.2,
+    visibleRange: 1600,
+  },
+  // 雾密度向目标逼近的速率（1/s）。
+  fogApproachRate: 2,
+  // 全屏闪电层：低于开始界面（10）与 HUD（20/30）。
+  flashLayer: { zIndex: 5, opacity: 0.55 },
 } satisfies WeatherConfig;
 
 export const renderConfig = {
