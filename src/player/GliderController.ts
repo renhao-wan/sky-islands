@@ -3,23 +3,32 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { playerConfig } from '../config';
 import type { World } from '../world/World';
 import { applyCloudFloor } from './cloudFloor';
+import type { GliderModel } from './gliderModel';
 import { integrateVelocity, resolveCollision } from './physics';
 import { applyCameraRoll, dampFactor, speedFov, targetRoll } from './speed';
+import { nextViewMode, thirdPersonCameraPosition, type ViewMode } from './viewMode';
 
 export class GliderController {
   readonly controls: PointerLockControls;
 
   private readonly camera: PerspectiveCamera;
   private readonly world: World;
+  private readonly glider: GliderModel;
+  private readonly playerPosition = new Vector3();
   private readonly keys = new Set<string>();
   private readonly velocity = new Vector3();
   private readonly forward = new Vector3();
   private readonly right = new Vector3();
   private readonly move = new Vector3();
+  private viewMode: ViewMode = 'third';
   private appliedRoll = 0;
   private currentFov: number;
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.keys.add(event.code);
+    // 按住 V 时 keydown 会重复触发，只在首次按下切换。
+    if (event.code === 'KeyV' && !event.repeat) {
+      this.toggleView();
+    }
   };
   private readonly onKeyUp = (event: KeyboardEvent): void => {
     this.keys.delete(event.code);
@@ -31,21 +40,34 @@ export class GliderController {
     world: World,
     spawn: Vector3,
     lookTarget: Vector3,
+    glider: GliderModel,
   ) {
     this.camera = camera;
     this.currentFov = camera.fov;
     this.world = world;
+    this.glider = glider;
     this.controls = new PointerLockControls(camera, domElement);
 
+    this.playerPosition.copy(spawn);
     this.controls.object.position.copy(spawn);
     camera.lookAt(lookTarget);
+    this.updateView();
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
   }
 
   get position(): Vector3 {
-    return this.controls.object.position;
+    return this.playerPosition;
+  }
+
+  get view(): ViewMode {
+    return this.viewMode;
+  }
+
+  toggleView(): void {
+    this.viewMode = nextViewMode(this.viewMode);
+    this.updateView();
   }
 
   get speed(): number {
@@ -70,6 +92,7 @@ export class GliderController {
         this.camera.fov = playerConfig.speedFov.baseFov;
         this.camera.updateProjectionMatrix();
       }
+      this.updateView();
       return;
     }
 
@@ -131,6 +154,34 @@ export class GliderController {
     const previousRoll = this.appliedRoll;
     const nextRoll = previousRoll + (desiredRoll - previousRoll) * frame;
     this.appliedRoll = applyCameraRoll(this.camera, previousRoll, nextRoll);
+
+    this.updateView();
+  }
+
+  // 物理位置始终是 playerPosition；相机只是它的观察者。
+  // 第三人称把相机拉到身后上方（只取水平前向），第一人称回到玩家眼睛位置。
+  private updateView(): void {
+    this.camera.getWorldDirection(this.forward);
+    if (this.viewMode === 'third') {
+      thirdPersonCameraPosition(
+        this.playerPosition,
+        this.forward,
+        {
+          distance: playerConfig.view.thirdDistance,
+          height: playerConfig.view.thirdHeight,
+        },
+        this.camera.position,
+      );
+    } else {
+      this.camera.position.copy(this.playerPosition);
+    }
+
+    const thirdPersonVisible = this.viewMode === 'third';
+    this.glider.thirdPerson.visible = thirdPersonVisible;
+    this.glider.firstPerson.visible = !thirdPersonVisible;
+    this.glider.thirdPerson.position.copy(this.playerPosition);
+    this.glider.thirdPerson.position.y += playerConfig.view.modelOffsetY;
+    this.glider.thirdPerson.quaternion.copy(this.camera.quaternion);
   }
 
   dispose(): void {

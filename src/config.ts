@@ -51,6 +51,11 @@ export const playerConfig = {
   spawnOffsetY: 100,
   speedFov: { baseFov: cameraConfig.fov, maxFov: 74, speedForMaxFov: 110 },
   roll: { maxRoll: (8 * Math.PI) / 180, speedForMaxRoll: 30 },
+  view: {
+    thirdDistance: 12,
+    thirdHeight: 4.5,
+    modelOffsetY: -1.2,
+  },
 };
 
 export const cloudFloorConfig = {

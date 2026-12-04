@@ -5,6 +5,7 @@ import { pickLighthouseSites } from './lighthouse/placement';
 import { GliderController } from './player/GliderController';
 import { createHud } from './ui/hud';
 import { setupStartScreen, shouldShowOnUnlock } from './ui/startScreen';
+import { createGliderModel } from './player/gliderModel';
 import { World } from './world/World';
 
 const app = document.getElementById('app');
@@ -18,12 +19,18 @@ const spawn = world.spawnPoint();
 const lookTarget = world.spawnLookTarget();
 world.update(0.25, spawn);
 
+const glider = createGliderModel();
+engine.scene.add(glider.thirdPerson);
+engine.scene.add(engine.camera);
+engine.camera.add(glider.firstPerson);
+
 const controller = new GliderController(
   engine.camera,
   engine.renderer.domElement,
   world,
   spawn,
   lookTarget,
+  glider,
 );
 
 const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
