@@ -38,11 +38,12 @@ export function thirdPersonCameraPosition(
 }
 
 export type GroundSampler = (x: number, z: number) => { height: number } | null;
+export type CameraBlocker = (x: number, y: number, z: number) => boolean;
 
 /**
  * 第三人称相机沿「玩家 → 理想机位」的连线做地形采样，
  * 遇到会埋进岛面的区段就把相机拉近，保证视线不被山体挡住。
- * target 可以与 desired 是同一个向量。
+ * isBlocked 用来额外避让树石等散布物；target 可以与 desired 是同一个向量。
  */
 export function clampCameraToGround(
   player: Vector3,
@@ -50,6 +51,7 @@ export function clampCameraToGround(
   sampleGround: GroundSampler,
   margin: number,
   target?: Vector3,
+  isBlocked?: CameraBlocker,
 ): Vector3 {
   const endX = desired.x;
   const endY = desired.y;
@@ -64,7 +66,8 @@ export function clampCameraToGround(
     const y = player.y + (endY - player.y) * t;
     const z = player.z + (endZ - player.z) * t;
     const ground = sampleGround(x, z);
-    if (ground && y < ground.height + margin) {
+    const blocked = isBlocked ? isBlocked(x, y, z) : false;
+    if (blocked || (ground && y < ground.height + margin)) {
       safe = (i - 1) / steps;
       break;
     }

@@ -134,6 +134,8 @@ export class GliderController {
 
     integrateVelocity(this.velocity, this.move, playerConfig.damping, dt);
     this.position.addScaledVector(this.velocity, dt);
+    // 树石不在高度场里，先把玩家从散布物圆柱中推出，再由地形碰撞兜底。
+    this.world.resolveObstacles(this.position, this.velocity, playerConfig.clearance);
 
     const ground = this.world.sampleGround(this.position.x, this.position.z);
     if (ground) {
@@ -183,12 +185,14 @@ export class GliderController {
         this.camera.position,
       );
       // 相机只按高度场做近似遮挡：拉近到山体之前，避免镜头钻进岛里。
+      // isBlocked 让相机同样避让树石，不在树冠里穿过去。
       clampCameraToGround(
         this.playerPosition,
         this.camera.position,
         (x, z) => this.world.sampleGround(x, z),
         playerConfig.view.cameraGroundMargin,
         this.camera.position,
+        (x, y, z) => this.world.cameraBlocked(x, y, z),
       );
     } else {
       this.camera.position.copy(this.playerPosition);

@@ -11,6 +11,7 @@ import {
 } from './IslandChunk';
 import { lodForDistance, lodOpacity, selectLod, type LodLevel } from './lod';
 import { createScatterForIsland } from './scatter';
+import { resolveObstacleCollision, type Obstacle } from '../player/physics';
 import { playerConfig, renderConfig, worldConfig } from '../config';
 
 export function cellKey(cellX: number, cellZ: number): string {
@@ -102,6 +103,48 @@ export class World {
     return best;
   }
 
+  /**
+   * 树、灌木、岩石是纯视觉实例，不在高度场里；这里把它们当作竖直圆柱，
+   * 玩家撞上时沿径向推出，避免直接穿过去。
+   */
+  resolveObstacles(position: Vector3, velocity: Vector3, clearance: number): void {
+    for (const obstacle of this.nearbyObstacles(position.x, position.z)) {
+      resolveObstacleCollision(position, velocity, obstacle, clearance);
+    }
+  }
+
+  /** 第三人称相机避让：查询点是否落在某个树石圆柱内部。 */
+  cameraBlocked(x: number, y: number, z: number): boolean {
+    for (const obstacle of this.nearbyObstacles(x, z)) {
+      if (y <= obstacle.bottom || y >= obstacle.top) {
+        continue;
+      }
+      const dx = x - obstacle.x;
+      const dz = z - obstacle.z;
+      if (dx * dx + dz * dz < obstacle.radius * obstacle.radius) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // 只有挂着散布物的近岛需要查询；按岛心做一次粗筛，避免遍历全图的树石。
+  private *nearbyObstacles(x: number, z: number): Generator<Obstacle> {
+    for (const instance of this.instances.values()) {
+      const scatter = instance.scatter;
+      if (!scatter || scatter.obstacles.length === 0) {
+        continue;
+      }
+      // 轮廓半径最多约 1.15 倍 spec.radius，留出余量后跳过无关的岛。
+      const dx = x - instance.spec.centerX;
+      const dz = z - instance.spec.centerZ;
+      if (Math.hypot(dx, dz) > instance.spec.radius * 1.3 + 30) {
+        continue;
+      }
+      yield* scatter.obstacles;
+    }
+  }
+
   spawnPoint(): Vector3 {
     const spec = islandSpecForCell(0, 0);
     if (!spec) {
@@ -120,8 +163,10 @@ export class World {
     if (!spec) {
       throw new Error('出生岛不存在');
     }
-    const sampler = createHeightSampler(spec);
-    return new Vector3(spec.centerX, sampler(spec.centerX, spec.centerZ), spec.centerZ);
+    // 出生点悬在岛外上空约 100 米。如果直接看向岛心地面，开场视线会下俯约 30°，
+    // 看起来像「默认朝下」。把目标抬到与出生点等高，镜头和模型默认保持平视。
+    const spawn = this.spawnPoint();
+    return new Vector3(spec.centerX, spawn.y, spec.centerZ);
   }
 
   get activeCount(): number {

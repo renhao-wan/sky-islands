@@ -1,7 +1,13 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { GroundHit } from '../world/World';
-import { integrateVelocity, resolveCollision, resolveIslandCollision } from './physics';
+import {
+  integrateVelocity,
+  resolveCollision,
+  resolveIslandCollision,
+  resolveObstacleCollision,
+  type Obstacle,
+} from './physics';
 
 const options = {
   clearance: 2,
@@ -137,5 +143,56 @@ describe('resolveIslandCollision', () => {
     const result = resolveIslandCollision(position, velocity, null, 60, island, options);
     expect(result).toBe('none');
     expect(position.y).toBe(60);
+  });
+});
+
+describe('resolveObstacleCollision', () => {
+  const tree: Obstacle = {
+    x: 10,
+    z: 0,
+    radius: 4,
+    bottom: 40,
+    top: 47,
+  };
+
+  it('从侧面进入树冠时沿径向推到边缘，并消掉朝向树心的速度', () => {
+    const position = new Vector3(10.5, 43, 0);
+    const velocity = new Vector3(-5, 0, 3);
+    const hit = resolveObstacleCollision(position, velocity, tree, 2);
+    expect(hit).toBe(true);
+    expect(position.x).toBe(14);
+    expect(position.z).toBe(0);
+    expect(position.y).toBe(43);
+    expect(velocity.x).toBe(0);
+    // 切向速度保留，掠过树冠时不会急停。
+    expect(velocity.z).toBe(3);
+  });
+
+  it('高于树顶时不碰撞', () => {
+    const position = new Vector3(10.5, 50, 0);
+    const velocity = new Vector3(-5, 0, 0);
+    expect(resolveObstacleCollision(position, velocity, tree, 2)).toBe(false);
+    expect(position.x).toBe(10.5);
+    expect(velocity.x).toBe(-5);
+  });
+
+  it('低于树底（从岛下方飞过）时不碰撞', () => {
+    const position = new Vector3(10.5, 37, 0);
+    const velocity = new Vector3(0, 0, 0);
+    expect(resolveObstacleCollision(position, velocity, tree, 2)).toBe(false);
+  });
+
+  it('在圆柱半径之外时不碰撞', () => {
+    const position = new Vector3(15, 43, 0);
+    const velocity = new Vector3(0, 0, 0);
+    expect(resolveObstacleCollision(position, velocity, tree, 2)).toBe(false);
+  });
+
+  it('正好位于障碍中心时按默认方向推出', () => {
+    const position = new Vector3(10, 43, 0);
+    const velocity = new Vector3(0, 0, 0);
+    expect(resolveObstacleCollision(position, velocity, tree, 2)).toBe(true);
+    expect(position.x).toBe(14);
+    expect(position.z).toBe(0);
   });
 });

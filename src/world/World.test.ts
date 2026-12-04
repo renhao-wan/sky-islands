@@ -1,5 +1,7 @@
 import { Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { playerConfig } from '../config';
+import type { Obstacle } from '../player/physics';
 import { islandSpecForCell } from './cellHash';
 import { World, cellKey, shouldActivate, shouldDeactivate, shouldScatter } from './World';
 
@@ -53,6 +55,48 @@ describe('World', () => {
     if (!spec) return;
     const horizontal = Math.hypot(spawn.x - center.x, spawn.z - center.z);
     expect(horizontal).toBeGreaterThan(spec.radius);
+    world.dispose();
+  });
+
+  it('出生视线与出生点等高，不默认俯视', () => {
+    const scene = new Scene();
+    const world = new World(scene);
+    const spawn = world.spawnPoint();
+    const target = world.spawnLookTarget();
+    expect(target.y).toBeCloseTo(spawn.y, 5);
+    world.dispose();
+  });
+
+  it('resolveObstacles 把玩家从树石圆柱中推出', () => {
+    const scene = new Scene();
+    const world = new World(scene);
+    world.update(0.25, new Vector3(0, 100, 0));
+
+    // 树石碰撞体挂在岛实例的散布组上，这里直接取第一个障碍验证推出行为。
+    const instances = (
+      world as unknown as {
+        instances: Map<string, { scatter: { obstacles: Obstacle[] } | null }>;
+      }
+    ).instances;
+    const obstacles = [...instances.values()].flatMap(
+      (instance) => instance.scatter?.obstacles ?? [],
+    );
+    expect(obstacles.length).toBeGreaterThan(0);
+
+    const obstacle = obstacles[0];
+    const position = new Vector3(
+      obstacle.x + 0.1,
+      (obstacle.bottom + obstacle.top) / 2,
+      obstacle.z,
+    );
+    const velocity = new Vector3(-10, 0, 0);
+    world.resolveObstacles(position, velocity, playerConfig.clearance);
+
+    expect(Math.hypot(position.x - obstacle.x, position.z - obstacle.z)).toBeCloseTo(
+      obstacle.radius,
+      5,
+    );
+    expect(velocity.x).toBe(0);
     world.dispose();
   });
 

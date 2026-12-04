@@ -113,6 +113,21 @@ describe('createScatterForIsland', () => {
     expect(scatter.group.parent).toBeNull();
   });
 
+  it('为树、灌木和石生成碰撞圆柱，草不参与', () => {
+    const scatter = createScatterForIsland(spec);
+    const items = scatterPositions(spec);
+    expect(scatter.obstacles.length).toBe(items.length);
+    const first = items[0];
+    const obstacle = scatter.obstacles[0];
+    expect(obstacle.x).toBeCloseTo(spec.centerX + first.x, 5);
+    expect(obstacle.z).toBeCloseTo(spec.centerZ + first.z, 5);
+    for (const item of scatter.obstacles) {
+      expect(item.radius).toBeGreaterThan(0);
+      expect(item.top).toBeGreaterThan(item.bottom);
+    }
+    scatter.dispose();
+  });
+
   it('销毁其中一个岛不影响另一个岛', () => {
     const scene = new Scene();
     const otherSpec = {

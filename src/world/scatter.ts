@@ -16,6 +16,7 @@ import {
   mergeVertices,
 } from 'three/addons/utils/BufferGeometryUtils.js';
 import { renderConfig } from '../config';
+import type { Obstacle } from '../player/physics';
 import type { IslandSpec } from './cellHash';
 import { islandContourScale } from './contour';
 import { createHeightSampler } from './heightfield';
@@ -44,6 +45,8 @@ interface Placement {
 
 export interface ScatterInstances {
   group: Group;
+  // 树、灌木、岩石的近似碰撞圆柱（世界坐标），供玩家碰撞查询使用。
+  obstacles: Obstacle[];
   dispose(): void;
 }
 
@@ -255,6 +258,55 @@ function sharedGrass(): { geometry: BufferGeometry; material: MeshStandardMateri
   return { geometry: grassGeometry, material: grassMaterial as MeshStandardMaterial };
 }
 
+// 玩家不是质点：滑翔翼翼展约 7.6 米，碰撞圆柱额外加一点半径，
+// 避免翼尖明显插进树冠。
+const PLAYER_RADIUS = 1.4;
+
+function obstacleForItem(spec: IslandSpec, item: ScatterItem): Obstacle | null {
+  const x = spec.centerX + item.x;
+  const z = spec.centerZ + item.z;
+  if (item.kind === 'tree') {
+    // 树几何最高点约 5.9，渲染时再乘 1.2，因此按 7.0 * scale 取顶。
+    return {
+      x,
+      z,
+      radius: item.scale * 2.0 + PLAYER_RADIUS,
+      bottom: item.y,
+      top: item.y + item.scale * 7.0,
+    };
+  }
+  if (item.kind === 'bush') {
+    return {
+      x,
+      z,
+      radius: item.scale * 0.8 + PLAYER_RADIUS,
+      bottom: item.y,
+      top: item.y + item.scale * 1.4,
+    };
+  }
+  if (item.kind === 'rock') {
+    return {
+      x,
+      z,
+      radius: item.scale * 1.0 + PLAYER_RADIUS,
+      bottom: item.y - 0.6,
+      top: item.y + item.scale * 1.2,
+    };
+  }
+  return null;
+}
+
+export function buildObstacles(spec: IslandSpec, items: ScatterItem[]): Obstacle[] {
+  const obstacles: Obstacle[] = [];
+  for (const item of items) {
+    const obstacle = obstacleForItem(spec, item);
+    if (obstacle) {
+      obstacles.push(obstacle);
+    }
+  }
+  return obstacles;
+}
+
 export function createScatterForIsland(spec: IslandSpec): ScatterInstances {
   const items = scatterPositions(spec);
   const trees = items.filter((item) => item.kind === 'tree');
@@ -297,6 +349,7 @@ export function createScatterForIsland(spec: IslandSpec): ScatterInstances {
 
   return {
     group,
+    obstacles: buildObstacles(spec, items),
     dispose(): void {
       for (const mesh of meshes) {
         mesh.dispose();

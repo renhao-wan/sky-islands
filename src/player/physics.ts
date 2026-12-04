@@ -13,6 +13,61 @@ export interface IslandCollisionOptions {
 
 export type IslandCollisionResult = 'none' | 'land' | 'push';
 
+/**
+ * 树、灌木、岩石这类散布物的近似碰撞体：一根竖直圆柱。
+ * 高度场只有地面，没有这些物体的体积，所以单独做水平推出。
+ * x/z 是世界坐标，bottom/top 是圆柱上下沿的世界高度。
+ */
+export interface Obstacle {
+  x: number;
+  z: number;
+  radius: number;
+  bottom: number;
+  top: number;
+}
+
+/**
+ * 把玩家从障碍圆柱里沿径向推到边缘，并消掉朝向圆柱内部的径向速度。
+ * 切向速度保留，滑翔掠过树冠时会顺着树边滑走而不是急停。
+ */
+export function resolveObstacleCollision(
+  position: Vector3,
+  velocity: Vector3,
+  obstacle: Obstacle,
+  clearance: number,
+): boolean {
+  // 玩家整体高于障碍顶部或低于底部时不算相交。
+  if (position.y - clearance > obstacle.top || position.y + clearance < obstacle.bottom) {
+    return false;
+  }
+
+  const dx = position.x - obstacle.x;
+  const dz = position.z - obstacle.z;
+  const radius = obstacle.radius;
+  const distanceSq = dx * dx + dz * dz;
+  if (distanceSq >= radius * radius) {
+    return false;
+  }
+
+  const distance = Math.sqrt(distanceSq);
+  let nx = 1;
+  let nz = 0;
+  if (distance > 1e-4) {
+    nx = dx / distance;
+    nz = dz / distance;
+  }
+
+  position.x = obstacle.x + nx * radius;
+  position.z = obstacle.z + nz * radius;
+
+  const radial = velocity.x * nx + velocity.z * nz;
+  if (radial < 0) {
+    velocity.x -= nx * radial;
+    velocity.z -= nz * radial;
+  }
+  return true;
+}
+
 export function integrateVelocity(
   velocity: Vector3,
   accel: Vector3,

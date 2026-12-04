@@ -98,4 +98,17 @@ describe('clampCameraToGround', () => {
     );
     expect(camera.y).toBeCloseTo(10.9, 5);
   });
+
+  it('连线被树石挡住时同样把相机拉近', () => {
+    const camera = clampCameraToGround(
+      new Vector3(0, 10, 0),
+      new Vector3(0, 14, 12),
+      () => null,
+      0.9,
+      undefined,
+      (_x, _y, z) => z >= 5 && z <= 7,
+    );
+    expect(camera.z).toBeLessThan(7);
+    expect(camera.z).toBeGreaterThan(0);
+  });
 });
