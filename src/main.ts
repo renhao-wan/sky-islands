@@ -28,13 +28,21 @@ const controller = new GliderController(
 
 const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
 const sites = pickLighthouseSites(seed, spawn);
-const hud = createHud(document.body, { onResume: () => controller.lock() });
+// 通关面板是否仍打开：关闭后再次解锁指针时，需要开始遮罩作为重新锁定入口。
+let completionPanelOpen = false;
+const hud = createHud(document.body, {
+  onResume: () => {
+    completionPanelOpen = false;
+    controller.lock();
+  },
+});
 const audio = createAudio();
 // 与开始点击同一手势解锁音频；unlock 幂等，onStart 中的调用作为兜底。
 document.getElementById('start-screen')?.addEventListener('click', () => audio.unlock());
 const manager = createLighthouseManager(engine.scene, sites, {
   onIgnite: () => audio.playIgnite(),
   onComplete: () => {
+    completionPanelOpen = true;
     audio.playCompletion();
     hud.showCompletion(manager.game.elapsed);
     // 通关后释放鼠标，玩家才能点击「再来一局」。
@@ -60,7 +68,7 @@ setupStartScreen(
     manager.game.start();
     audio.unlock();
   },
-  () => shouldShowOnUnlock(manager.game.phase),
+  () => shouldShowOnUnlock(manager.game.phase, completionPanelOpen),
 );
 
 engine.start();
