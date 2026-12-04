@@ -1,0 +1,159 @@
+import {
+  AdditiveBlending,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  ShaderMaterial,
+} from 'three';
+import { lighthouseConfig } from '../config';
+
+const DIM_BEAM = new Color('#9fc7ff');
+const LIT_BEAM = new Color('#ffcf8a');
+
+const beamVertex = `
+  varying float vH;
+  void main() {
+    vH = uv.y;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const beamFragment = `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying float vH;
+  void main() {
+    float a = uOpacity * smoothstep(0.0, 0.08, vH) * (1.0 - smoothstep(0.72, 1.0, vH));
+    gl_FragColor = vec4(uColor, a);
+  }
+`;
+
+export interface LighthouseVisual {
+  group: Group;
+  readonly litProgress: number;
+  setLit(progress: number): void;
+  setCompletion(progress: number): void;
+  dispose(): void;
+}
+
+export function createLighthouseVisual(): LighthouseVisual {
+  const cfg = lighthouseConfig;
+  const group = new Group();
+
+  const stoneGeometry = new CylinderGeometry(3.2, 3.8, 2.4, 8);
+  const wallGeometry = new CylinderGeometry(1.6, 2.6, 14, 8);
+  const lampGeometry = new CylinderGeometry(2.2, 2.2, 3, 8);
+  const roofGeometry = new ConeGeometry(2.6, 2, 8);
+  const beamGeometry = new CylinderGeometry(
+    cfg.beamRadius,
+    cfg.beamRadius * 1.4,
+    cfg.beamHeight,
+    12,
+    1,
+    true,
+  );
+
+  const stoneMaterial = new MeshStandardMaterial({
+    color: '#8a7f72',
+    flatShading: true,
+    roughness: 1,
+  });
+  const wallMaterial = new MeshStandardMaterial({
+    color: '#b9ae9a',
+    flatShading: true,
+    roughness: 1,
+  });
+  const lampMaterial = new MeshStandardMaterial({
+    color: '#3a3f4a',
+    emissive: '#ffcf8a',
+    emissiveIntensity: 0,
+    flatShading: true,
+    roughness: 0.6,
+  });
+  const roofMaterial = new MeshStandardMaterial({
+    color: '#6f655a',
+    flatShading: true,
+    roughness: 1,
+  });
+  const beamMaterial = new ShaderMaterial({
+    vertexShader: beamVertex,
+    fragmentShader: beamFragment,
+    uniforms: {
+      uColor: { value: DIM_BEAM.clone() },
+      uOpacity: { value: 0.05 },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+  });
+
+  const stone = new Mesh(stoneGeometry, stoneMaterial);
+  stone.position.y = 1.2;
+  const wall = new Mesh(wallGeometry, wallMaterial);
+  wall.position.y = 9.4;
+  const lamp = new Mesh(lampGeometry, lampMaterial);
+  lamp.position.y = 15.9;
+  const roof = new Mesh(roofGeometry, roofMaterial);
+  roof.position.y = 18.4;
+  const beam = new Mesh(beamGeometry, beamMaterial);
+  beam.position.y = 15.9 + cfg.beamHeight / 2;
+  beam.renderOrder = 3;
+
+  group.add(stone, wall, lamp, roof, beam);
+
+  let litProgress = 0;
+  let completion = 0;
+  let disposed = false;
+
+  const applyLit = (): void => {
+    lampMaterial.emissiveIntensity = litProgress * 8;
+    beamMaterial.uniforms.uOpacity.value = 0.05 + litProgress * 0.23;
+    beamMaterial.uniforms.uColor.value.copy(DIM_BEAM).lerp(LIT_BEAM, litProgress);
+    const scale = 1 + completion * 0.6;
+    beam.scale.set(scale, 1, scale);
+  };
+
+  return {
+    group,
+    get litProgress(): number {
+      return litProgress;
+    },
+    setLit(progress: number): void {
+      litProgress = Math.min(1, Math.max(0, progress));
+      applyLit();
+    },
+    setCompletion(progress: number): void {
+      completion = Math.min(1, Math.max(0, progress));
+      applyLit();
+    },
+    dispose(): void {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      for (const geometry of [
+        stoneGeometry,
+        wallGeometry,
+        lampGeometry,
+        roofGeometry,
+        beamGeometry,
+      ]) {
+        geometry.dispose();
+      }
+      for (const material of [
+        stoneMaterial,
+        wallMaterial,
+        lampMaterial,
+        roofMaterial,
+        beamMaterial,
+      ]) {
+        material.dispose();
+      }
+    },
+  };
+}
