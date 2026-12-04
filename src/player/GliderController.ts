@@ -17,7 +17,7 @@ import { applyCameraRoll, dampFactor, speedFov } from './speed';
 import {
   clampCameraToGround,
   nextViewMode,
-  thirdPersonCameraPosition,
+  thirdPersonCameraOffset,
   type ViewMode,
 } from './viewMode';
 
@@ -33,8 +33,9 @@ export class GliderController {
   private readonly keys = new Set<string>();
   private readonly velocity = new Vector3();
   private readonly heading = new Vector3();
-  private readonly anchor = new Vector3();
   private readonly desiredCamera = new Vector3();
+  /** 对「相机相对机身的偏移」做弹簧平滑，机身才能固定在画面正中。 */
+  private readonly cameraOffset = new Vector3();
   private readonly flight = createFlightState(flightConfig.trimSpeed);
   private readonly modelEuler = new Euler(0, 0, 0, 'YXZ');
   private readonly cameraEuler = new Euler(0, 0, 0, 'YXZ');
@@ -238,14 +239,11 @@ export class GliderController {
   }
 
   // 物理位置始终是 playerPosition；相机只是它的观察者。
-  // 第三人称沿视线反向做轨道式跟随，并按速度做一点前瞻；第一人称回到玩家眼睛位置。
+  // 第三人称对「相对机身的偏移」做平滑，机身因此固定在画面正中；
+  // 第一人称回到玩家眼睛位置。
   private updateView(dt = 0): void {
     if (this.viewMode === 'third') {
-      this.anchor.copy(this.playerPosition);
-      this.anchor.x += this.velocity.x * playerConfig.view.lookAheadSeconds;
-      this.anchor.z += this.velocity.z * playerConfig.view.lookAheadSeconds;
-      thirdPersonCameraPosition(
-        this.anchor,
+      const desiredOffset = thirdPersonCameraOffset(
         this.camera.quaternion,
         {
           distance: playerConfig.view.thirdDistance,
@@ -254,13 +252,14 @@ export class GliderController {
         this.desiredCamera,
       );
       if (dt > 0) {
-        this.camera.position.lerp(
-          this.desiredCamera,
+        this.cameraOffset.lerp(
+          desiredOffset,
           dampFactor(dt, playerConfig.view.cameraFollowRate),
         );
       } else {
-        this.camera.position.copy(this.desiredCamera);
+        this.cameraOffset.copy(desiredOffset);
       }
+      this.camera.position.copy(this.playerPosition).add(this.cameraOffset);
       // 相机只按高度场做近似遮挡：拉近到山体之前，避免镜头钻进岛里。
       // isBlocked 让相机同样避让树石，不在树冠里穿过去。
       clampCameraToGround(
@@ -271,6 +270,8 @@ export class GliderController {
         this.camera.position,
         (x, y, z) => this.world.cameraBlocked(x, y, z),
       );
+      // 地形把相机推近后记录实际偏移，下一帧不会又弹回去钻地。
+      this.cameraOffset.copy(this.camera.position).sub(this.playerPosition);
     } else {
       this.camera.position.copy(this.playerPosition);
     }

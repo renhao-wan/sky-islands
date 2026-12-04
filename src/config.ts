@@ -75,15 +75,14 @@ export const playerConfig = {
   groundAssist: { range: 26, strength: 0.85 },
   view: {
     thirdDistance: 12,
-    // 相机沿自身 up 抬高的距离：玩家因此固定在画面中央偏下一点。
-    thirdHeight: 2,
+    // 相机与机身同高：滑翔机正好落在画面正中，抬头低头都不偏移。
+    thirdHeight: 0,
     // 模型原点相对玩家位置：翼面在头顶，飞行员与 A 字架挂在下方。
     modelOffsetY: -0.2,
     // 第三人称相机与岛面之间保留的最小高度，防止贴山飞行时钻入地形。
     cameraGroundMargin: 0.9,
-    // 相机弹簧跟随速度；前瞻取 1/rate，正好抵消弹簧在匀速飞行时的滞后。
+    // 相机弹簧跟随速度：转向时镜头平滑跟上，机身仍在画面中央。
     cameraFollowRate: 12,
-    lookAheadSeconds: 1 / 12,
   },
   collision: {
     // 一帧内地形升高不超过该值视为顺坡爬升，超过则按侧壁撞回。

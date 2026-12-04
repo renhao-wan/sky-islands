@@ -1,4 +1,4 @@
-import type { Quaternion, Vector3 } from 'three';
+import { Vector3, type Quaternion } from 'three';
 
 export type ViewMode = 'first' | 'third';
 
@@ -14,21 +14,18 @@ export function nextViewMode(mode: ViewMode): ViewMode {
 }
 
 /**
- * 轨道式第三人称机位：沿相机视线反向后退，再沿相机自身 up 抬高一点。
- * 位置由相机四元数反推，所以无论抬头还是低头，玩家在屏幕上的位置都固定，
- * 不会因为视线转动而漂到画面底部甚至出画。
+ * 第三人称相机相对机身的偏移：沿视线反向后退，再沿相机自身 up 抬高。
+ * 对「偏移」本身做平滑而不是对世界坐标做平滑，机身才能在屏幕上保持固定位置。
  */
-export function thirdPersonCameraPosition(
-  player: Vector3,
+export function thirdPersonCameraOffset(
   cameraQuaternion: Quaternion,
   offset: ThirdPersonOffset,
   target?: Vector3,
 ): Vector3 {
-  const out = target ?? player.clone();
+  const out = target ?? new Vector3();
   return out
     .set(0, offset.height, offset.distance)
-    .applyQuaternion(cameraQuaternion)
-    .add(player);
+    .applyQuaternion(cameraQuaternion);
 }
 
 export type GroundSampler = (x: number, z: number) => { height: number } | null;
