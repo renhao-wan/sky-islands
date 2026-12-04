@@ -1,4 +1,5 @@
 import { Group, Vector3, type Scene } from 'three';
+import type { NatureAssets } from '../assets/nature';
 import { cellsAround, islandSpecForCell } from './cellHash';
 import { islandContourScale } from './contour';
 import { createHeightSampler } from './heightfield';
@@ -44,7 +45,7 @@ export class World {
   private readonly instances = new Map<string, IslandInstance>();
   private scheduleTimer = 0;
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, private readonly assets?: NatureAssets) {
     scene.add(this.root);
   }
 
@@ -66,7 +67,7 @@ export class World {
       }
       const wantsScatter = shouldScatter(distance, instance.lod);
       if (wantsScatter && !instance.scatter) {
-        instance.scatter = createScatterForIsland(instance.spec);
+        instance.scatter = createScatterForIsland(instance.spec, this.assets);
         instance.mesh.add(instance.scatter.group);
       } else if (!wantsScatter && instance.scatter) {
         instance.scatter.dispose();

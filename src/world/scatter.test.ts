@@ -118,9 +118,14 @@ describe('createScatterForIsland', () => {
     const items = scatterPositions(spec);
     expect(scatter.obstacles.length).toBe(items.length);
     const first = items[0];
-    const obstacle = scatter.obstacles[0];
-    expect(obstacle.x).toBeCloseTo(spec.centerX + first.x, 5);
-    expect(obstacle.z).toBeCloseTo(spec.centerZ + first.z, 5);
+    // 散布物按模型分桶后 obstacles 的顺序不再与 items 一一对应，
+    // 这里确认第一个散布物确实生成了世界坐标的碰撞圆柱。
+    const match = scatter.obstacles.find(
+      (item) =>
+        Math.abs(item.x - (spec.centerX + first.x)) < 1e-5 &&
+        Math.abs(item.z - (spec.centerZ + first.z)) < 1e-5,
+    );
+    expect(match).toBeDefined();
     for (const item of scatter.obstacles) {
       expect(item.radius).toBeGreaterThan(0);
       expect(item.top).toBeGreaterThan(item.bottom);

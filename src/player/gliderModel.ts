@@ -7,6 +7,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   SphereGeometry,
   Vector3,
@@ -154,21 +155,27 @@ export function createGliderModel(): GliderModel {
   firstPerson.name = 'glider-first-person';
 
   const geometries: BufferGeometry[] = [];
-  const wingMaterial = new MeshStandardMaterial({
+  const wingMaterial = new MeshPhysicalMaterial({
     vertexColors: true,
     flatShading: true,
-    roughness: 0.8,
+    roughness: 0.72,
     metalness: 0,
     side: DoubleSide,
     // 黄昏与逆光下也保持可辨，避免整片翼沉进暗色背景。
     emissive: '#4a3a28',
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.3,
+    // 帆布在逆光时有一点绒面反光，比纯 Standard 材质更像织物。
+    sheen: 0.5,
+    sheenColor: '#ffe3b0',
+    sheenRoughness: 0.55,
+    envMapIntensity: 0.8,
   });
   const frameMaterial = new MeshStandardMaterial({
     color: '#4a4238',
     flatShading: true,
-    roughness: 0.9,
-    metalness: 0.15,
+    roughness: 0.32,
+    metalness: 0.55,
+    envMapIntensity: 1,
   });
   // 第一人称看到的是翼尖背面，日光从上方照不到，直接用无光照材质，
   // 保证翼尖始终是亮色而不是两块黑三角。
@@ -265,6 +272,13 @@ export function createGliderModel(): GliderModel {
     rightStrut,
     pilot,
   );
+
+  // 第三人称的翼与飞行员在岛面上投影，飞行高度的变化能从影子看出来。
+  thirdPerson.traverse((object) => {
+    if (object instanceof Mesh) {
+      object.castShadow = true;
+    }
+  });
 
   const buildFirstPersonTips = (): void => {
     for (const side of [-1, 1] as const) {

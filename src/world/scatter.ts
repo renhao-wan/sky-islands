@@ -10,11 +10,13 @@ import {
   InstancedMesh,
   MeshStandardMaterial,
   Object3D,
+  type Material,
 } from 'three';
 import {
   mergeGeometries,
   mergeVertices,
 } from 'three/addons/utils/BufferGeometryUtils.js';
+import { normalizeModel, type NatureAssets, type NatureModel } from '../assets/nature';
 import { renderConfig } from '../config';
 import type { Obstacle } from '../player/physics';
 import type { IslandSpec } from './cellHash';
@@ -118,16 +120,7 @@ export function grassPositions(spec: IslandSpec, count?: number): ScatterItem[] 
   return withKind(samplePlacements(spec, target, rand), 'grass');
 }
 
-let treeGeometry: BufferGeometry | null = null;
-let bushGeometry: BufferGeometry | null = null;
-let rockGeometry: BufferGeometry | null = null;
-let grassGeometry: BufferGeometry | null = null;
-let treeMaterial: MeshStandardMaterial | null = null;
-let bushMaterial: MeshStandardMaterial | null = null;
-let rockMaterial: MeshStandardMaterial | null = null;
-let grassMaterial: MeshStandardMaterial | null = null;
-
-// 树干 + 两层树冠，轮廓比单锥更像针叶树。
+// 树干 + 两层树冠，轮廓比单锥更像针叶树。资产加载失败时作为回退。
 export function createTreeGeometry(): BufferGeometry {
   const trunk = new CylinderGeometry(0.24, 0.4, 2.2, 5);
   trunk.translate(0, 1.1, 0);
@@ -206,150 +199,150 @@ export function createGrassGeometry(): BufferGeometry {
   return merged;
 }
 
-function sharedTree(): { geometry: BufferGeometry; material: MeshStandardMaterial } {
-  if (!treeGeometry) {
-    treeGeometry = createTreeGeometry();
-    treeMaterial = new MeshStandardMaterial({
-      color: '#4f7a3a',
-      flatShading: true,
-      roughness: 1,
-      metalness: 0,
-    });
+let fallbackAssets: NatureAssets | null = null;
+
+// 没有 glTF 资产（测试环境或加载失败）时，用程序化几何并归一化到同样的目标高度，
+// 保证散布逻辑、碰撞尺寸与真实资产一致。
+function fallbackNature(): NatureAssets {
+  if (!fallbackAssets) {
+    fallbackAssets = {
+      trees: [normalizeModel(createTreeGeometry(), 6.5, new Color('#4f7a3a'))],
+      bushes: [normalizeModel(createBushGeometry(), 1.7, new Color('#5f8a45'))],
+      rocks: [normalizeModel(createRockGeometry(), 1.5, new Color('#8a8175'))],
+      grass: [normalizeModel(createGrassGeometry(), 0.9, new Color('#7fa04a'))],
+    };
   }
-  return { geometry: treeGeometry, material: treeMaterial as MeshStandardMaterial };
+  return fallbackAssets;
 }
 
-function sharedBush(): { geometry: BufferGeometry; material: MeshStandardMaterial } {
-  if (!bushGeometry) {
-    bushGeometry = createBushGeometry();
-    bushMaterial = new MeshStandardMaterial({
-      color: '#5f8a45',
-      flatShading: true,
-      roughness: 1,
-      metalness: 0,
-    });
-  }
-  return { geometry: bushGeometry, material: bushMaterial as MeshStandardMaterial };
+function resolveAssets(assets?: NatureAssets): NatureAssets {
+  const fallback = fallbackNature();
+  return {
+    trees: assets?.trees.length ? assets.trees : fallback.trees,
+    bushes: assets?.bushes.length ? assets.bushes : fallback.bushes,
+    rocks: assets?.rocks.length ? assets.rocks : fallback.rocks,
+    grass: assets?.grass.length ? assets.grass : fallback.grass,
+  };
 }
 
-function sharedRock(): { geometry: BufferGeometry; material: MeshStandardMaterial } {
-  if (!rockGeometry) {
-    rockGeometry = createRockGeometry();
-    rockMaterial = new MeshStandardMaterial({
-      color: '#8a8175',
-      flatShading: true,
-      roughness: 1,
+let scatterMaterial: MeshStandardMaterial | null = null;
+let grassMaterial: MeshStandardMaterial | null = null;
+
+function sharedScatterMaterial(): MeshStandardMaterial {
+  if (!scatterMaterial) {
+    scatterMaterial = new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.88,
       metalness: 0,
+      envMapIntensity: 0.6,
     });
   }
-  return { geometry: rockGeometry, material: rockMaterial as MeshStandardMaterial };
+  return scatterMaterial;
 }
 
-function sharedGrass(): { geometry: BufferGeometry; material: MeshStandardMaterial } {
-  if (!grassGeometry) {
-    grassGeometry = createGrassGeometry();
+function sharedGrassMaterial(): MeshStandardMaterial {
+  if (!grassMaterial) {
     grassMaterial = new MeshStandardMaterial({
-      color: '#7fa04a',
-      roughness: 1,
+      vertexColors: true,
+      roughness: 0.95,
       metalness: 0,
       side: DoubleSide,
+      envMapIntensity: 0.5,
     });
   }
-  return { geometry: grassGeometry, material: grassMaterial as MeshStandardMaterial };
+  return grassMaterial;
 }
 
 // 玩家不是质点：滑翔翼翼展约 7.6 米，碰撞圆柱额外加一点半径，
 // 避免翼尖明显插进树冠。
 const PLAYER_RADIUS = 1.4;
 
-function obstacleForItem(spec: IslandSpec, item: ScatterItem): Obstacle | null {
-  const x = spec.centerX + item.x;
-  const z = spec.centerZ + item.z;
-  if (item.kind === 'tree') {
-    // 树几何最高点约 5.9，渲染时再乘 1.2，因此按 7.0 * scale 取顶。
-    return {
-      x,
-      z,
-      radius: item.scale * 2.0 + PLAYER_RADIUS,
-      bottom: item.y,
-      top: item.y + item.scale * 7.0,
-    };
+function obstacleForItem(
+  spec: IslandSpec,
+  item: ScatterItem,
+  model: NatureModel,
+  scaleFactor: number,
+): Obstacle | null {
+  if (item.kind === 'grass') {
+    return null;
   }
-  if (item.kind === 'bush') {
-    return {
-      x,
-      z,
-      radius: item.scale * 0.8 + PLAYER_RADIUS,
-      bottom: item.y,
-      top: item.y + item.scale * 1.4,
-    };
-  }
-  if (item.kind === 'rock') {
-    return {
-      x,
-      z,
-      radius: item.scale * 1.0 + PLAYER_RADIUS,
-      bottom: item.y - 0.6,
-      top: item.y + item.scale * 1.2,
-    };
-  }
-  return null;
+  const scale = item.scale * scaleFactor;
+  return {
+    x: spec.centerX + item.x,
+    z: spec.centerZ + item.z,
+    radius: model.radius * scale + PLAYER_RADIUS,
+    bottom: item.y,
+    top: item.y + model.height * scale,
+  };
 }
 
-export function buildObstacles(spec: IslandSpec, items: ScatterItem[]): Obstacle[] {
-  const obstacles: Obstacle[] = [];
-  for (const item of items) {
-    const obstacle = obstacleForItem(spec, item);
-    if (obstacle) {
-      obstacles.push(obstacle);
-    }
-  }
-  return obstacles;
-}
-
-export function createScatterForIsland(spec: IslandSpec): ScatterInstances {
+export function createScatterForIsland(
+  spec: IslandSpec,
+  assets?: NatureAssets,
+): ScatterInstances {
+  const resolved = resolveAssets(assets);
   const items = scatterPositions(spec);
-  const trees = items.filter((item) => item.kind === 'tree');
-  const bushes = items.filter((item) => item.kind === 'bush');
-  const rocks = items.filter((item) => item.kind === 'rock');
   const grass = grassPositions(spec);
 
   const group = new Group();
   const dummy = new Object3D();
   const tint = new Color();
   const meshes: InstancedMesh[] = [];
+  const obstacles: Obstacle[] = [];
 
-  const build = (
-    shared: { geometry: BufferGeometry; material: MeshStandardMaterial },
+  const buildKind = (
+    models: NatureModel[],
     list: ScatterItem[],
-    scaleFactor = 1,
+    material: Material,
+    scaleFactor: number,
   ): void => {
-    if (list.length === 0) return;
-    const mesh = new InstancedMesh(shared.geometry, shared.material, list.length);
-    list.forEach((item, index) => {
-      dummy.position.set(item.x, item.y, item.z);
-      dummy.rotation.set(0, item.rotation, 0);
-      dummy.scale.setScalar(item.scale * scaleFactor);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(index, dummy.matrix);
-      mesh.setColorAt(index, tint.setScalar(item.shade));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) {
-      mesh.instanceColor.needsUpdate = true;
+    if (list.length === 0) {
+      return;
     }
-    group.add(mesh);
-    meshes.push(mesh);
+    // 同一类散布物可能有多个模型（针叶树/阔叶树），按顺序轮流分配，
+    // 每种模型一个 InstancedMesh，仍然只占少量 draw call。
+    const buckets: ScatterItem[][] = models.map(() => []);
+    list.forEach((item, index) => {
+      buckets[index % models.length].push(item);
+    });
+
+    buckets.forEach((bucket, modelIndex) => {
+      if (bucket.length === 0) {
+        return;
+      }
+      const model = models[modelIndex];
+      const mesh = new InstancedMesh(model.geometry, material, bucket.length);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      bucket.forEach((item, index) => {
+        dummy.position.set(item.x, item.y, item.z);
+        dummy.rotation.set(0, item.rotation, 0);
+        dummy.scale.setScalar(item.scale * scaleFactor);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(index, dummy.matrix);
+        mesh.setColorAt(index, tint.setScalar(item.shade));
+        const obstacle = obstacleForItem(spec, item, model, scaleFactor);
+        if (obstacle) {
+          obstacles.push(obstacle);
+        }
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
+      group.add(mesh);
+      meshes.push(mesh);
+    });
   };
 
-  build(sharedTree(), trees, 1.2);
-  build(sharedBush(), bushes, 0.9);
-  build(sharedRock(), rocks, 0.85);
-  build(sharedGrass(), grass, 1.3);
+  buildKind(resolved.trees, items.filter((item) => item.kind === 'tree'), sharedScatterMaterial(), 1.2);
+  buildKind(resolved.bushes, items.filter((item) => item.kind === 'bush'), sharedScatterMaterial(), 0.9);
+  buildKind(resolved.rocks, items.filter((item) => item.kind === 'rock'), sharedScatterMaterial(), 0.85);
+  buildKind(resolved.grass, grass, sharedGrassMaterial(), 1.3);
 
   return {
     group,
-    obstacles: buildObstacles(spec, items),
+    obstacles,
     dispose(): void {
       for (const mesh of meshes) {
         mesh.dispose();

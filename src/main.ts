@@ -1,4 +1,5 @@
 import { createAudio } from './audio/audio';
+import { loadNatureAssets } from './assets/nature';
 import { Engine } from './core/Engine';
 import { createLighthouseManager } from './lighthouse/LighthouseManager';
 import { pickLighthouseSites } from './lighthouse/placement';
@@ -14,7 +15,9 @@ if (!app) {
 }
 
 const engine = new Engine(app);
-const world = new World(engine.scene);
+// 先加载树木/岩石的 glTF 资产，散布组创建时同步取用；失败会退回程序化几何。
+const assets = await loadNatureAssets();
+const world = new World(engine.scene, assets);
 const spawn = world.spawnPoint();
 const lookTarget = world.spawnLookTarget();
 world.update(0.25, spawn);

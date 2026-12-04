@@ -2,6 +2,7 @@ import {
   ACESFilmicToneMapping,
   DirectionalLight,
   HemisphereLight,
+  PCFSoftShadowMap,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -10,6 +11,7 @@ import {
 } from 'three';
 import type { Sky } from 'three/addons/objects/Sky.js';
 import { cameraConfig, renderConfig } from '../config';
+import { createGradientEnvironment } from '../render/environment';
 import { createFog } from '../render/fog';
 import {
   applyLighting,
@@ -58,6 +60,9 @@ export class Engine {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.outputColorSpace = SRGBColorSpace;
+    // 树影和滑翔机影是低模场景最缺的层次，用软阴影补上。
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new Scene();
@@ -66,6 +71,15 @@ export class Engine {
     this.scene.add(this.sky);
     this.scene.add(this.clouds.mesh);
     this.scene.fog = createFog();
+
+    // 天蓝→云白渐变环境贴图给 PBR 材质提供柔和的天空反光；
+    // 不用 Sky 直接生成，避免太阳的 HDR 亮度把岛面冲白。
+    this.scene.environment = createGradientEnvironment(
+      this.renderer,
+      '#a9cdf0',
+      '#efe7d8',
+    );
+    this.scene.environmentIntensity = 0.7;
 
     this.camera = new PerspectiveCamera(
       cameraConfig.fov,
@@ -82,7 +96,20 @@ export class Engine {
       renderConfig.sunLight.intensity,
     );
     this.sun.position.copy(sunDirection).multiplyScalar(SUN_DISTANCE);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    // 阴影只覆盖玩家周围一圈：远处的岛不需要投影，省下每帧的阴影绘制。
+    const shadowCamera = this.sun.shadow.camera;
+    shadowCamera.left = -260;
+    shadowCamera.right = 260;
+    shadowCamera.top = 260;
+    shadowCamera.bottom = -260;
+    shadowCamera.near = 1;
+    shadowCamera.far = 900;
+    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.normalBias = 0.6;
     this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
 
     this.hemi = new HemisphereLight(
       renderConfig.hemi.sky,
@@ -96,6 +123,16 @@ export class Engine {
 
   setCloudDissolve(radius: number): void {
     this.clouds.setDissolve(radius);
+  }
+
+  // 阴影相机跟着相机走，正交范围只需要覆盖视野附近，远处岛不参与投影。
+  private updateSunShadow(): void {
+    const focus = this.camera.position;
+    this.sun.target.position.copy(focus);
+    this.sun.position
+      .copy(focus)
+      .addScaledVector(this.lightingState.sunDirection, 320);
+    this.sun.target.updateMatrixWorld();
   }
 
   onUpdate(fn: (dt: number) => void): void {
@@ -126,6 +163,7 @@ export class Engine {
         postprocessing: this.postprocessing,
         renderer: this.renderer,
       });
+      this.updateSunShadow();
       this.clouds.update(this.timer.getElapsed(), this.camera.position.x, this.camera.position.z);
       this.stars.update(this.camera.position, this.timer.getElapsed());
 

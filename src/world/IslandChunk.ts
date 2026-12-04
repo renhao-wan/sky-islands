@@ -258,6 +258,8 @@ export function createIslandInstance(spec: IslandSpec, initialLod: LodLevel = 2)
 
   const geometry = buildIslandGeometry(spec, LOD_SEGMENTS[initialLod]);
   const mesh = new Mesh(geometry, material);
+  // 岛面接收树影和滑翔机影；岛体自身不投影，避免每帧把所有岛渲染进阴影贴图。
+  mesh.receiveShadow = true;
   const geometries: Array<BufferGeometry | null> = [null, null, null];
   geometries[initialLod] = geometry;
 
