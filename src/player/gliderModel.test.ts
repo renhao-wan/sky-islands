@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { createGliderModel } from './gliderModel';
 
 describe('createGliderModel', () => {
-  it('第三人称包含翼面与龙骨', () => {
+  it('第三人称包含翼面、小翼与完整骨架', () => {
     const model = createGliderModel();
-    expect(model.thirdPerson.children.length).toBeGreaterThanOrEqual(2);
+    // 翼面 + 两片翼尖小翼 + 龙骨 + 横梁 + 控制杆 + 两根 A 字架斜杆
+    expect(model.thirdPerson.children.length).toBeGreaterThanOrEqual(8);
     model.dispose();
   });
 
@@ -17,9 +18,12 @@ describe('createGliderModel', () => {
     model.dispose();
   });
 
-  it('第一人称只保留两侧翼尖', () => {
+  it('第一人称只保留两侧翼尖，每侧带翼面与支撑杆', () => {
     const model = createGliderModel();
     expect(model.firstPerson.children.length).toBe(2);
+    for (const tip of model.firstPerson.children) {
+      expect(tip.children.length).toBeGreaterThanOrEqual(2);
+    }
     const size = new Box3().setFromObject(model.firstPerson).getSize(new Vector3());
     expect(size.x).toBeLessThan(3);
     model.dispose();

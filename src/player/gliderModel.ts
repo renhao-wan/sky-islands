@@ -2,10 +2,13 @@ import {
   BufferAttribute,
   BufferGeometry,
   BoxGeometry,
+  CylinderGeometry,
   DoubleSide,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  Vector3,
 } from 'three';
 
 export interface GliderModel {
@@ -14,11 +17,25 @@ export interface GliderModel {
   dispose(): void;
 }
 
-const CREAM = [1.0, 0.95, 0.85] as const;
-const AMBER = [0.96, 0.68, 0.36] as const;
-const SHADE = [0.9, 0.83, 0.7] as const;
+type Rgb = readonly [number, number, number];
 
-function colorBlock(colors: ReadonlyArray<readonly [number, number, number]>) {
+const CREAM: Rgb = [1.0, 0.96, 0.88];
+const AMBER: Rgb = [0.95, 0.64, 0.3];
+const SHADE: Rgb = [0.86, 0.78, 0.62];
+
+// 全翼展；两片翼面各占一半，翼尖略窄形成后掠。
+const HALF_SPAN = 3.8;
+const SEGMENTS = 8;
+
+function mix(from: Rgb, to: Rgb, t: number): Rgb {
+  return [
+    from[0] + (to[0] - from[0]) * t,
+    from[1] + (to[1] - from[1]) * t,
+    from[2] + (to[2] - from[2]) * t,
+  ];
+}
+
+function colorBlock(colors: ReadonlyArray<Rgb>): BufferAttribute {
   const data = new Float32Array(colors.length * 3);
   colors.forEach((color, index) => {
     data[index * 3] = color[0];
@@ -28,39 +45,97 @@ function colorBlock(colors: ReadonlyArray<readonly [number, number, number]>) {
   return new BufferAttribute(data, 3);
 }
 
-// 两片三角翼，前缘朝 -z（相机前方）。摊平的薄翼不写厚度，
-// 双面材质保证从上下看都不消失。
+function pushTriangle(
+  positions: number[],
+  colors: number[],
+  a: ReadonlyArray<number>,
+  ca: Rgb,
+  b: ReadonlyArray<number>,
+  cb: Rgb,
+  c: ReadonlyArray<number>,
+  cc: Rgb,
+): void {
+  positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  colors.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
+}
+
+// 前缘：向翼尖后掠并抬升，形成上反角。
+function leadingPoint(side: number, t: number): [number, number, number] {
+  return [
+    side * HALF_SPAN * t,
+    0.16 + 0.62 * Math.pow(t, 1.6),
+    -1.55 + 0.5 * t * t,
+  ];
+}
+
+// 后缘：比前缘短，弦长从翼根到翼尖逐渐收窄。
+function trailingPoint(side: number, t: number): [number, number, number] {
+  return [
+    side * HALF_SPAN * 0.9 * t,
+    0.05 + 0.62 * Math.pow(t, 1.6),
+    0.92 - 0.22 * t * t,
+  ];
+}
+
+// 两片帆布翼面，沿翼展分 8 段，顶点色从翼根的奶油白过渡到翼尖的琥珀色。
 function createWingGeometry(): BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < SEGMENTS; i++) {
+      const t0 = i / SEGMENTS;
+      const t1 = (i + 1) / SEGMENTS;
+      const lead0 = leadingPoint(side, t0);
+      const lead1 = leadingPoint(side, t1);
+      const trail0 = trailingPoint(side, t0);
+      const trail1 = trailingPoint(side, t1);
+      const leadColor = mix(CREAM, AMBER, t0);
+      const trailColor = mix(SHADE, AMBER, t0 * 0.75);
+
+      pushTriangle(positions, colors, lead0, leadColor, trail0, trailColor, trail1, trailColor);
+      pushTriangle(positions, colors, lead0, leadColor, trail1, trailColor, lead1, leadColor);
+    }
+  }
+
   const geometry = new BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new BufferAttribute(
-      new Float32Array([
-        0, 0, -1.6,
-        -3.75, 0.5, 0.95,
-        0, 0.12, 0.7,
-        0, 0, -1.6,
-        0, 0.12, 0.7,
-        3.75, 0.5, 0.95,
-      ]),
-      3,
-    ),
-  );
-  geometry.setAttribute('color', colorBlock([CREAM, AMBER, SHADE, CREAM, SHADE, AMBER]));
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
   geometry.computeVertexNormals();
   return geometry;
 }
 
-// 第一人称只留两片翼尖，贴在视野下缘两侧。
-function createWingtipGeometry(side: 1 | -1): BufferGeometry {
+// 翼尖小翼：从后缘竖起来的一小片，让轮廓不至于是一块平板。
+function createWingletGeometry(side: number): BufferGeometry {
+  const tip = trailingPoint(side, 0.96);
   const geometry = new BufferGeometry();
   geometry.setAttribute(
     'position',
     new BufferAttribute(
       new Float32Array([
-        0.62 * side, -0.5, -1.1,
-        1.48 * side, -0.62, -0.55,
-        0.55 * side, -0.6, -0.38,
+        tip[0], tip[1] - 0.04, tip[2],
+        tip[0] - 0.24 * side, tip[1] + 0.58, tip[2] - 0.3,
+        tip[0] - 0.62 * side, tip[1] + 0.02, tip[2] - 0.12,
+      ]),
+      3,
+    ),
+  );
+  geometry.setAttribute('color', colorBlock([AMBER, CREAM, SHADE]));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// 第一人称只留视野下缘两侧的翼尖，外加一小截前缘杆。
+// 翼尖要放在离相机稍远的位置，否则会整个被屏幕边缘裁掉。
+function createFirstPersonWingtipGeometry(side: 1 | -1): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new BufferAttribute(
+      new Float32Array([
+        0.34 * side, -0.52, -1.35,
+        0.82 * side, -0.6, -1.05,
+        0.37 * side, -0.36, -0.95,
       ]),
       3,
     ),
@@ -76,10 +151,11 @@ export function createGliderModel(): GliderModel {
   const firstPerson = new Group();
   firstPerson.name = 'glider-first-person';
 
+  const geometries: BufferGeometry[] = [];
   const wingMaterial = new MeshStandardMaterial({
     vertexColors: true,
     flatShading: true,
-    roughness: 0.85,
+    roughness: 0.8,
     metalness: 0,
     side: DoubleSide,
     // 黄昏与逆光下也保持可辨，避免整片翼沉进暗色背景。
@@ -90,21 +166,86 @@ export function createGliderModel(): GliderModel {
     color: '#4a4238',
     flatShading: true,
     roughness: 0.9,
-    metalness: 0.1,
+    metalness: 0.15,
+  });
+  // 第一人称看到的是翼尖背面，日光从上方照不到，直接用无光照材质，
+  // 保证翼尖始终是亮色而不是两块黑三角。
+  const firstPersonMaterial = new MeshBasicMaterial({
+    vertexColors: true,
+    side: DoubleSide,
   });
 
-  const wingGeometry = createWingGeometry();
-  const keelGeometry = new BoxGeometry(0.18, 0.16, 2.6);
-  const keel = new Mesh(keelGeometry, frameMaterial);
-  keel.position.set(0, -0.02, -0.1);
-  thirdPerson.add(new Mesh(wingGeometry, wingMaterial), keel);
+  const makeStrut = (
+    from: ReadonlyArray<number>,
+    to: ReadonlyArray<number>,
+    radius: number,
+  ): Mesh => {
+    const start = new Vector3(from[0], from[1], from[2]);
+    const end = new Vector3(to[0], to[1], to[2]);
+    const direction = new Vector3().subVectors(end, start);
+    const length = direction.length();
+    const geometry = new CylinderGeometry(radius, radius, length, 6);
+    // 圆柱默认以原点为中心，平移后从起点沿 +y 生长。
+    geometry.translate(0, length / 2, 0);
+    geometries.push(geometry);
+    const mesh = new Mesh(geometry, frameMaterial);
+    mesh.position.copy(start);
+    mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize());
+    return mesh;
+  };
 
-  const leftTipGeometry = createWingtipGeometry(-1);
-  const rightTipGeometry = createWingtipGeometry(1);
-  firstPerson.add(
-    new Mesh(leftTipGeometry, wingMaterial),
-    new Mesh(rightTipGeometry, wingMaterial),
+  const wingGeometry = createWingGeometry();
+  const keelGeometry = new BoxGeometry(0.14, 0.12, 2.6);
+  const crossbarGeometry = new BoxGeometry(4.4, 0.08, 0.08);
+  const controlBarGeometry = new BoxGeometry(0.8, 0.07, 0.07);
+  geometries.push(wingGeometry, keelGeometry, crossbarGeometry, controlBarGeometry);
+
+  const keel = new Mesh(keelGeometry, frameMaterial);
+  keel.position.set(0, 0.0, -0.35);
+  const crossbar = new Mesh(crossbarGeometry, frameMaterial);
+  // 横梁放在翼面下方，避免从上方看时从帆布里露出来。
+  crossbar.position.set(0, 0.02, -0.62);
+  const controlBar = new Mesh(controlBarGeometry, frameMaterial);
+  controlBar.position.set(0, -1.14, 0.12);
+
+  // A 字架：两根斜杆从横梁两侧向下收拢到控制杆。
+  const leftStrut = makeStrut([-1.05, 0.02, -0.58], [-0.4, -1.12, 0.12], 0.045);
+  const rightStrut = makeStrut([1.05, 0.02, -0.58], [0.4, -1.12, 0.12], 0.045);
+
+  const leftWingletGeometry = createWingletGeometry(-1);
+  const rightWingletGeometry = createWingletGeometry(1);
+  geometries.push(leftWingletGeometry, rightWingletGeometry);
+  const leftWinglet = new Mesh(leftWingletGeometry, wingMaterial);
+  const rightWinglet = new Mesh(rightWingletGeometry, wingMaterial);
+
+  thirdPerson.add(
+    new Mesh(wingGeometry, wingMaterial),
+    leftWinglet,
+    rightWinglet,
+    keel,
+    crossbar,
+    controlBar,
+    leftStrut,
+    rightStrut,
   );
+
+  const buildFirstPersonTips = (): void => {
+    for (const side of [-1, 1] as const) {
+      const group = new Group();
+      const sailGeometry = createFirstPersonWingtipGeometry(side);
+      geometries.push(sailGeometry);
+      group.add(new Mesh(sailGeometry, firstPersonMaterial));
+      group.add(
+        makeStrut(
+          [0.36 * side, -0.53, -1.32],
+          [0.8 * side, -0.59, -1.07],
+          0.028,
+        ),
+      );
+      firstPerson.add(group);
+    }
+  };
+  buildFirstPersonTips();
 
   let disposed = false;
   return {
@@ -115,16 +256,12 @@ export function createGliderModel(): GliderModel {
         return;
       }
       disposed = true;
-      for (const geometry of [
-        wingGeometry,
-        keelGeometry,
-        leftTipGeometry,
-        rightTipGeometry,
-      ]) {
+      for (const geometry of geometries) {
         geometry.dispose();
       }
       wingMaterial.dispose();
       frameMaterial.dispose();
+      firstPersonMaterial.dispose();
       thirdPerson.clear();
       firstPerson.clear();
     },
