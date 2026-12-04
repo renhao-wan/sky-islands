@@ -42,22 +42,28 @@ export interface LighthouseVisual {
   dispose(): void;
 }
 
-export function createLighthouseVisual(): LighthouseVisual {
+export function createLighthouseVisual(
+  options: { withBeam?: boolean } = {},
+): LighthouseVisual {
   const cfg = lighthouseConfig;
+  const withBeam = options.withBeam !== false;
   const group = new Group();
 
   const stoneGeometry = new CylinderGeometry(3.2, 3.8, 2.4, 8);
   const wallGeometry = new CylinderGeometry(1.6, 2.6, 14, 8);
   const lampGeometry = new CylinderGeometry(2.2, 2.2, 3, 8);
   const roofGeometry = new ConeGeometry(2.6, 2, 8);
-  const beamGeometry = new CylinderGeometry(
-    cfg.beamRadius,
-    cfg.beamRadius * 1.4,
-    cfg.beamHeight,
-    12,
-    1,
-    true,
-  );
+  // 装饰信标塔不要光柱：远处只能看见塔身，不会在天空里留下说不清来源的光带。
+  const beamGeometry = withBeam
+    ? new CylinderGeometry(
+        cfg.beamRadius,
+        cfg.beamRadius * 1.4,
+        cfg.beamHeight,
+        12,
+        1,
+        true,
+      )
+    : null;
 
   const stoneMaterial = new MeshStandardMaterial({
     color: '#8a7f72',
@@ -81,19 +87,21 @@ export function createLighthouseVisual(): LighthouseVisual {
     flatShading: true,
     roughness: 1,
   });
-  const beamMaterial = new ShaderMaterial({
-    vertexShader: beamVertex,
-    fragmentShader: beamFragment,
-    uniforms: {
-      uColor: { value: DIM_BEAM.clone() },
-      uOpacity: { value: cfg.beamDimOpacity },
-    },
-    transparent: true,
-    depthWrite: false,
-    // 加色混合在亮天空上会向白色饱和，改用普通混合保证远近与明暗背景下都有对比。
-    blending: NormalBlending,
-    side: DoubleSide,
-  });
+  const beamMaterial = withBeam
+    ? new ShaderMaterial({
+        vertexShader: beamVertex,
+        fragmentShader: beamFragment,
+        uniforms: {
+          uColor: { value: DIM_BEAM.clone() },
+          uOpacity: { value: cfg.beamDimOpacity },
+        },
+        transparent: true,
+        depthWrite: false,
+        // 加色混合在亮天空上会向白色饱和，改用普通混合保证远近与明暗背景下都有对比。
+        blending: NormalBlending,
+        side: DoubleSide,
+      })
+    : null;
 
   const stone = new Mesh(stoneGeometry, stoneMaterial);
   stone.position.y = 1.2;
@@ -103,11 +111,15 @@ export function createLighthouseVisual(): LighthouseVisual {
   lamp.position.y = cfg.towerHeight - 2.1;
   const roof = new Mesh(roofGeometry, roofMaterial);
   roof.position.y = cfg.towerHeight + 0.4;
-  const beam = new Mesh(beamGeometry, beamMaterial);
-  beam.position.y = lamp.position.y + cfg.beamHeight / 2;
-  beam.renderOrder = 3;
-
-  group.add(stone, wall, lamp, roof, beam);
+  const beam =
+    beamGeometry && beamMaterial ? new Mesh(beamGeometry, beamMaterial) : null;
+  if (beam) {
+    beam.position.y = lamp.position.y + cfg.beamHeight / 2;
+    beam.renderOrder = 3;
+    group.add(stone, wall, lamp, roof, beam);
+  } else {
+    group.add(stone, wall, lamp, roof);
+  }
 
   let litProgress = 0;
   let completion = 0;
@@ -117,6 +129,9 @@ export function createLighthouseVisual(): LighthouseVisual {
     // 通关演出：光柱半径、光柱亮度与灯室亮度一起提升到 1.6 倍。
     const boost = 1 + completion * cfg.beamCompletionBoost;
     lampMaterial.emissiveIntensity = litProgress * 8 * boost;
+    if (!beam || !beamMaterial) {
+      return;
+    }
     beamMaterial.uniforms.uOpacity.value =
       (cfg.beamDimOpacity + litProgress * (cfg.beamLitOpacity - cfg.beamDimOpacity)) * boost;
     beamMaterial.uniforms.uColor.value.copy(DIM_BEAM).lerp(LIT_BEAM, litProgress);
@@ -148,7 +163,7 @@ export function createLighthouseVisual(): LighthouseVisual {
         roofGeometry,
         beamGeometry,
       ]) {
-        geometry.dispose();
+        geometry?.dispose();
       }
       for (const material of [
         stoneMaterial,
@@ -157,7 +172,7 @@ export function createLighthouseVisual(): LighthouseVisual {
         roofMaterial,
         beamMaterial,
       ]) {
-        material.dispose();
+        material?.dispose();
       }
     },
   };

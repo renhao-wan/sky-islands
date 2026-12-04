@@ -103,10 +103,14 @@ export const playerConfig = {
 };
 
 // 纵向循环：世界没有上下边界。玩家从云海下方继续下坠，
-// 低于 bottom 时整体抬回 top，由云层遮住瞬移点，感觉是从高空重新落下来。
+// 低于 bottom 时整体抬回 top。瞬移点紧贴云海下沿，并由全屏云雾遮住，
+// 感觉像是穿进云层、再从高空云气里重新落下来。
 export const worldWrapConfig = {
-  bottom: -340,
+  bottom: -150,
   top: 520,
+  // 距底部多少米内开始被云雾吞没；瞬移后同样用 fadeSeconds 秒淡出。
+  veilRange: 120,
+  veilFadeSeconds: 1.4,
 };
 
 export const thermalConfig = {
@@ -144,11 +148,11 @@ export const lighthouseConfig = {
   towerHeight: 18,
   beamHeight: 300,
   beamRadius: 7,
-  // 未点亮的灯塔光柱只作为远处的地标提示：淡蓝、低不透明度，
-  // 避免整片天空里立着几根抢眼的蓝色光柱。
+  // 未点亮的灯塔光柱只作为近处的地标提示：淡蓝、很低的不透明度，
+  // 避免远处天空里立着一片说不清来源的光柱。
   beamDimColor: '#a9c9f2',
   beamLitColor: '#ffcf8a',
-  beamDimOpacity: 0.22,
+  beamDimOpacity: 0.12,
   beamLitOpacity: 0.62,
   beamCompletionBoost: 0.6,
   visibleRange: 1500,

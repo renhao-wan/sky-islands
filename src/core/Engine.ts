@@ -8,6 +8,7 @@ import {
   SRGBColorSpace,
   Timer,
   WebGLRenderer,
+  type Color,
 } from 'three';
 import type { Sky } from 'three/addons/objects/Sky.js';
 import { cameraConfig, renderConfig } from '../config';
@@ -124,6 +125,11 @@ export class Engine {
 
   setCloudDissolve(radius: number): void {
     this.clouds.setDissolve(radius);
+  }
+
+  /** 当前云海主色，供全屏云雾过渡与云海保持一致。 */
+  get cloudColor(): Color {
+    return this.lightingState.cloudColor;
   }
 
   // 阴影相机跟着相机走，正交范围只需要覆盖视野附近，远处岛不参与投影。

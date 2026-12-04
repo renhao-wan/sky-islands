@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DoubleSide, Vector2 } from 'three';
+import { FrontSide, Vector2 } from 'three';
 import { cloudEdgeFade, createSeaOfClouds } from './seaOfClouds';
 import { renderConfig } from '../config';
 
@@ -24,7 +24,7 @@ describe('createSeaOfClouds', () => {
     };
     expect(material.transparent).toBe(true);
     expect(material.depthWrite).toBe(false);
-    expect(material.side).toBe(DoubleSide);
+    expect(material.side).toBe(FrontSide);
     expect(sea.mesh.renderOrder).toBe(-1);
 
     sea.update(3, 120, -40);

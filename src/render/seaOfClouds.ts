@@ -1,6 +1,6 @@
 import {
   Color,
-  DoubleSide,
+  FrontSide,
   Mesh,
   PlaneGeometry,
   ShaderMaterial,
@@ -140,7 +140,9 @@ export function createSeaOfClouds(): {
     },
     transparent: true,
     depthWrite: false,
-    side: DoubleSide,
+    // 只从上方可见：玩家穿过云海后，头顶不会再出现一整块巨大的云板，
+    // 下坠的收尾交给全屏云雾过渡。
+    side: FrontSide,
   });
 
   const mesh = new Mesh(geometry, material);

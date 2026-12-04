@@ -55,7 +55,9 @@ export function createLandmarkField(scene: Scene): LandmarkField {
 
   const add = (key: string, spec: LandmarkSpec): void => {
     if (spec.kind === 'lighthouse') {
-      const visual = createLighthouseVisual();
+      // 装饰信标塔不带光柱：它只是远处的可辨认目标，
+      // 成片的光柱会让天空里出现大量说不清来源的竖直亮带。
+      const visual = createLighthouseVisual({ withBeam: false });
       visual.group.position.set(spec.x, spec.y, spec.z);
       root.add(visual.group);
       entries.set(key, { visual, ring: null });

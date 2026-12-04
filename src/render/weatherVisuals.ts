@@ -380,12 +380,24 @@ export function createWeatherVisuals(
           sample.precipitationIntensity * snowConfig.opacity;
       }
 
-      // 飓风柱按每根柱子到相机的水平距离单独显隐：远处由雾淡化，超过
-      // 可见范围直接隐藏省渲染；晴天也能看到远处的云柱。
-      for (const column of columns) {
+      // 飓风柱只在玩家接近对应风带时才显现：柱体半径就有两三百米，
+      // 远看是一根根说不清来源的巨大竖直光柱；靠近风带边缘时再逐渐浮出来，
+      // 玩家看到的是一圈风暴墙，而不是远处天空里的光带。
+      for (let i = 0; i < columns.length; i++) {
+        const column = columns[i];
+        const zone = zones[i];
         const dx = column.position.x - cameraPosition.x;
         const dz = column.position.z - cameraPosition.z;
-        column.visible = Math.hypot(dx, dz) <= columnConfig.visibleRange;
+        const distance = Math.hypot(dx, dz);
+        const t = Math.min(1, Math.max(0, distance / zone.radius));
+        const strength = 1 - t * t * (3 - 2 * t);
+        const visible =
+          distance <= columnConfig.visibleRange && strength > 0.002;
+        column.visible = visible;
+        if (visible) {
+          (column.material as MeshBasicMaterial).opacity =
+            columnConfig.opacity * strength;
+        }
       }
     },
     dispose(): void {

@@ -16,6 +16,12 @@ describe('createLighthouseVisual', () => {
     visual.dispose();
   });
 
+  it('withBeam 为 false 时只保留塔体，不生成光柱', () => {
+    const visual = createLighthouseVisual({ withBeam: false });
+    expect(visual.group.children.length).toBe(4);
+    visual.dispose();
+  });
+
   it('setLit 推进灯室亮度并夹在 0–1', () => {
     const visual = createLighthouseVisual();
     visual.setLit(0.5);

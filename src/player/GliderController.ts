@@ -63,6 +63,8 @@ export class GliderController {
   private currentWeather: WeatherSample | null = null;
   /** 本帧气流颠簸，叠加在机身姿态与相机坡度上。 */
   private readonly turbulence = { pitch: 0, bank: 0 };
+  /** 本帧是否发生了纵向循环，main 用它驱动全屏云雾过渡。 */
+  private wrappedThisFrame = false;
   private currentFov: number;
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.keys.add(event.code);
@@ -136,6 +138,11 @@ export class GliderController {
     return Math.hypot(this.velocity.x, this.velocity.z);
   }
 
+  /** 本帧是否刚发生纵向循环（从云层下方回到高空）。 */
+  get wrapped(): boolean {
+    return this.wrappedThisFrame;
+  }
+
   get isLocked(): boolean {
     return this.controls.isLocked;
   }
@@ -150,6 +157,7 @@ export class GliderController {
   }
 
   update(dt: number): void {
+    this.wrappedThisFrame = false;
     this.currentWeather =
       this.sampleWeather?.(
         this.position.x,
@@ -253,7 +261,7 @@ export class GliderController {
       }
     }
 
-    applyVerticalWrap(this.position);
+    this.wrappedThisFrame = applyVerticalWrap(this.position);
 
     const frame = dampFactor(dt, 6);
     const speed = this.speed;
