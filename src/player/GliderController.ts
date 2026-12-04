@@ -3,7 +3,7 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { playerConfig } from '../config';
 import type { World } from '../world/World';
 import type { WeatherSample } from '../world/weather';
-import { applyCloudFloor } from './cloudFloor';
+import { applyVerticalWrap } from './verticalWrap';
 import {
   createFlightState,
   flightVelocity,
@@ -253,7 +253,7 @@ export class GliderController {
       }
     }
 
-    applyCloudFloor(this.position, this.velocity, dt);
+    applyVerticalWrap(this.position);
 
     const frame = dampFactor(dt, 6);
     const speed = this.speed;
@@ -356,8 +356,12 @@ export class GliderController {
     // 坡度就是压坡输入本身。这样抬头看天时，滑翔机不会跟着镜头扎上去。
     if (dt > 0) {
       this.elapsed += dt;
-      const frame = dampFactor(dt, 7);
-      this.modelYaw += shortestAngleDelta(this.modelYaw, this.flightYaw) * frame;
+      // 航向跟随稍快，姿态跟随更柔和：机身压坡、抬头都比镜头慢半拍，
+      // 有悬挂滑翔翼被气流拖着走的惯性感。
+      const yawFrame = dampFactor(dt, 6);
+      const frame = dampFactor(dt, 4.5);
+      const previousPitch = this.modelPitch;
+      this.modelYaw += shortestAngleDelta(this.modelYaw, this.flightYaw) * yawFrame;
       // 极轻微的气流摆动，长时间平飞时画面不会完全静止。
       const wobbleBank = Math.sin(this.elapsed * 1.6) * 0.012;
       const wobblePitch = Math.sin(this.elapsed * 1.1 + 0.7) * 0.008;
@@ -370,6 +374,13 @@ export class GliderController {
         (this.flight.bank + wobbleBank + this.turbulence.bank - this.modelBank) * frame;
       this.modelPitch +=
         (pathPitch + wobblePitch + this.turbulence.pitch - this.modelPitch) * frame;
+
+      // 翼面弯折与飞行员摆动由模型自己平滑，这里只提供本帧飞行状态。
+      this.glider.update(dt, {
+        speed: this.speed,
+        bank: this.modelBank,
+        pitchRate: (this.modelPitch - previousPitch) / dt,
+      });
     }
 
     this.modelEuler.set(this.modelPitch, this.modelYaw, this.modelBank, 'YXZ');

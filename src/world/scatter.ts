@@ -74,7 +74,9 @@ function samplePlacements(
     const z = spec.centerZ + dz;
     const y = sampler(x, z);
 
-    if (y / spec.amplitude > 0.75) continue;
+    // 散布物只长在岛面上：按相对岛基准面的高度判断，
+    // baseY 只是整座岛的纵向偏移，不能参与这个比例。
+    if ((y - spec.baseY) / spec.amplitude > 0.75) continue;
 
     const hx1 = sampler(x + 2, z);
     const hx2 = sampler(x - 2, z);

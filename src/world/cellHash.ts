@@ -9,6 +9,8 @@ export interface IslandSpec {
   centerZ: number;
   radius: number;
   amplitude: number;
+  /** 整座岛的海拔偏移，让岛群高低错落而不是浮在同一水平线上。 */
+  baseY: number;
 }
 
 export interface Cell {
@@ -35,6 +37,7 @@ export function islandSpecForCell(cellX: number, cellZ: number): IslandSpec | nu
   const heightRoll = rand();
   const offsetXRoll = rand();
   const offsetZRoll = rand();
+  const baseYRoll = rand();
 
   const forced = cellX === 0 && cellZ === 0;
   if (!forced && existsRoll >= worldConfig.islandChance) {
@@ -55,6 +58,11 @@ export function islandSpecForCell(cellX: number, cellZ: number): IslandSpec | nu
     cellZ * worldConfig.cellSize +
     worldConfig.cellSize / 2 +
     (offsetZRoll - 0.5) * 2 * offsetRange;
+  // 出生岛钉在 0，其余岛按种子在范围内错落。
+  const baseY = forced
+    ? 0
+    : worldConfig.islandBaseYMin +
+      baseYRoll * (worldConfig.islandBaseYMax - worldConfig.islandBaseYMin);
 
   return {
     cellX,
@@ -64,6 +72,7 @@ export function islandSpecForCell(cellX: number, cellZ: number): IslandSpec | nu
     centerZ,
     radius,
     amplitude: worldConfig.amplitudeBase * heightScale,
+    baseY,
   };
 }
 

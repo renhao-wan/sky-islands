@@ -39,6 +39,8 @@ const fragmentShader = `
   uniform vec2 uCameraXZ;
   uniform float uEdgeStart;
   uniform float uEdgeEnd;
+  uniform float uHazeStart;
+  uniform float uHazeEnd;
   uniform float uDissolveRadius;
   varying vec2 vWorldXZ;
 
@@ -88,7 +90,7 @@ const fragmentShader = `
 
     float dist = distance(uv, uCameraXZ);
     float edge = 1.0 - smoothstep(uEdgeStart, uEdgeEnd, dist);
-    color = mix(color, uFogColor, smoothstep(1200.0, 2000.0, dist));
+    color = mix(color, uFogColor, smoothstep(uHazeStart, uHazeEnd, dist));
 
     float alpha = cloud * uOpacity * edge;
     float dissolve = smoothstep(uDissolveRadius - 300.0, uDissolveRadius,
@@ -132,6 +134,8 @@ export function createSeaOfClouds(): {
       uCameraXZ: { value: new Vector2() },
       uEdgeStart: { value: cfg.edgeStart },
       uEdgeEnd: { value: cfg.edgeEnd },
+      uHazeStart: { value: cfg.hazeStart },
+      uHazeEnd: { value: cfg.hazeEnd },
       uDissolveRadius: { value: 0 },
     },
     transparent: true,

@@ -13,6 +13,10 @@ export const worldConfig = {
   radiusMax: 140,
   heightScaleMin: 0.6,
   heightScaleMax: 1.4,
+  // 每座岛整体上下错落的海拔偏移：避免所有岛顶挤在同一高度线上。
+  // 出生岛固定为 0，保证开场视线与玩法布局稳定。
+  islandBaseYMin: -10,
+  islandBaseYMax: 165,
   activateRange: 1500,
   deactivateRange: 2000,
   scheduleInterval: 0.2,
@@ -98,11 +102,11 @@ export const playerConfig = {
   },
 };
 
-export const cloudFloorConfig = {
-  topY: -115,
-  influenceHeight: 40,
-  pushAccel: 220,
-  horizontalDamping: 0.98,
+// 纵向循环：世界没有上下边界。玩家从云海下方继续下坠，
+// 低于 bottom 时整体抬回 top，由云层遮住瞬移点，感觉是从高空重新落下来。
+export const worldWrapConfig = {
+  bottom: -340,
+  top: 520,
 };
 
 export const thermalConfig = {
@@ -140,9 +144,11 @@ export const lighthouseConfig = {
   towerHeight: 18,
   beamHeight: 300,
   beamRadius: 7,
-  beamDimColor: '#5c9cff',
+  // 未点亮的灯塔光柱只作为远处的地标提示：淡蓝、低不透明度，
+  // 避免整片天空里立着几根抢眼的蓝色光柱。
+  beamDimColor: '#a9c9f2',
   beamLitColor: '#ffcf8a',
-  beamDimOpacity: 0.55,
+  beamDimOpacity: 0.22,
   beamLitOpacity: 0.62,
   beamCompletionBoost: 0.6,
   visibleRange: 1500,
@@ -240,22 +246,28 @@ export const renderConfig = {
     cloudCoverage: 0.4,
     showSunDisc: 1,
   },
-  sunLight: { color: '#fff2e0' as ColorRepresentation, intensity: 2.0 },
+  // 白天的直射光与补光压一档：过亮的太阳会把岛面草色和云海冲成白片，
+  // 岛屿轮廓与高度差反而看不清。
+  sunLight: { color: '#fff2e0' as ColorRepresentation, intensity: 1.32 },
   hemi: {
     sky: '#bfd8ff' as ColorRepresentation,
     ground: '#c8b8a0' as ColorRepresentation,
-    intensity: 0.8,
+    intensity: 0.42,
   },
-  fog: { color: '#cfe3f2' as ColorRepresentation, density: 0.00035 },
+  fog: { color: '#a8c2d8' as ColorRepresentation, density: 0.00035 },
   clouds: {
-    size: 4000,
+    // 云海跟着相机水平移动，尺寸取得比相机远裁剪面（4000）更大，
+    // 边缘与远处的雾色过渡都推到视野尽头，看起来没有边界。
+    size: 9000,
     segments: 32,
     height: -120,
-    color: '#f3ead9' as ColorRepresentation,
-    shadowColor: '#9fb3c8' as ColorRepresentation,
-    fogColor: '#cfe3f2' as ColorRepresentation,
-    edgeStart: 1500,
-    edgeEnd: 2000,
+    color: '#d8d2c4' as ColorRepresentation,
+    shadowColor: '#93a7bc' as ColorRepresentation,
+    fogColor: '#a8c2d8' as ColorRepresentation,
+    edgeStart: 3000,
+    edgeEnd: 3900,
+    hazeStart: 2600,
+    hazeEnd: 3700,
   },
   scatter: {
     maxDistance: 1100,

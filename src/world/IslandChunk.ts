@@ -76,7 +76,7 @@ function buildTerrainGeometry(
   const vertexCount = terrainVertexCount(segments);
   const positions = new Float32Array(vertexCount * 3);
   const heights = new Float32Array(vertexCount);
-  let maxY = 0;
+  let maxY = spec.baseY;
 
   const writeVertex = (index: number, x: number, z: number): void => {
     const worldX = spec.centerX + x;
@@ -115,7 +115,9 @@ function buildTerrainGeometry(
     }
   }
 
-  const heightScale = maxY > 0 ? maxY : 1;
+  // 颜色按「相对岛自身基准面的高度」归一化：baseY 只是整座岛的纵向偏移，
+  // 不能把雪线/草线整体推高或压低。
+  const heightScale = maxY - spec.baseY > 0 ? maxY - spec.baseY : 1;
   // 用低频噪声扰动雪线/草线并给表面加上明暗颗粒，
   // 避免顶点色按高度切出一条条平滑色带，看起来像贴纸。
   const noise = new PerlinNoise(spec.seed ^ 0x51ed270b);
@@ -128,7 +130,9 @@ function buildTerrainGeometry(
     const wobble = noise.fbm(worldX * 0.05, worldZ * 0.05, 3);
     const detail = noise.fbm(worldX * 0.28, worldZ * 0.28, 2);
     const hNorm =
-      heights[i] / heightScale + (wobble - 0.5) * 0.1 + (detail - 0.5) * 0.035;
+      (heights[i] - spec.baseY) / heightScale +
+      (wobble - 0.5) * 0.1 +
+      (detail - 0.5) * 0.035;
     colorForHeight(hNorm, color);
     // 低海拔草地上偶尔露出岩斑，打破整片纯绿。
     const patch = noise.fbm(worldX * 0.11 + 37.7, worldZ * 0.11 - 11.3, 2);

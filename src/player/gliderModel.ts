@@ -14,9 +14,22 @@ import {
   type Material,
 } from 'three';
 
+import { playerConfig } from '../config';
+
+export interface GliderMotion {
+  /** 当前速度，m/s。 */
+  speed: number;
+  /** 机身坡度（弧度），向右压坡为正。 */
+  bank: number;
+  /** 机头俯仰角速度（弧度/秒）。 */
+  pitchRate: number;
+}
+
 export interface GliderModel {
   thirdPerson: Group;
   firstPerson: Group;
+  /** 每帧用当前飞行状态驱动翼面弯折与飞行员摆动。 */
+  update(dt: number, motion: GliderMotion): void;
   dispose(): void;
 }
 
@@ -80,25 +93,24 @@ function trailingPoint(side: number, t: number): [number, number, number] {
   ];
 }
 
-// 两片帆布翼面，沿翼展分 8 段，顶点色从翼根的奶油白过渡到翼尖的琥珀色。
-function createWingGeometry(): BufferGeometry {
+// 单片帆布翼面，沿翼展分 8 段，顶点色从翼根的奶油白过渡到翼尖的琥珀色。
+// 左右各自成 mesh，挂在以翼根为原点的 group 上，方便做整片的弯折。
+function createWingGeometry(side: 1 | -1): BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
 
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < SEGMENTS; i++) {
-      const t0 = i / SEGMENTS;
-      const t1 = (i + 1) / SEGMENTS;
-      const lead0 = leadingPoint(side, t0);
-      const lead1 = leadingPoint(side, t1);
-      const trail0 = trailingPoint(side, t0);
-      const trail1 = trailingPoint(side, t1);
-      const leadColor = mix(CREAM, AMBER, t0);
-      const trailColor = mix(SHADE, AMBER, t0 * 0.75);
+  for (let i = 0; i < SEGMENTS; i++) {
+    const t0 = i / SEGMENTS;
+    const t1 = (i + 1) / SEGMENTS;
+    const lead0 = leadingPoint(side, t0);
+    const lead1 = leadingPoint(side, t1);
+    const trail0 = trailingPoint(side, t0);
+    const trail1 = trailingPoint(side, t1);
+    const leadColor = mix(CREAM, AMBER, t0);
+    const trailColor = mix(SHADE, AMBER, t0 * 0.75);
 
-      pushTriangle(positions, colors, lead0, leadColor, trail0, trailColor, trail1, trailColor);
-      pushTriangle(positions, colors, lead0, leadColor, trail1, trailColor, lead1, leadColor);
-    }
+    pushTriangle(positions, colors, lead0, leadColor, trail0, trailColor, trail1, trailColor);
+    pushTriangle(positions, colors, lead0, leadColor, trail1, trailColor, lead1, leadColor);
   }
 
   const geometry = new BufferGeometry();
@@ -230,11 +242,33 @@ export function createGliderModel(): GliderModel {
     return mesh;
   };
 
-  const wingGeometry = createWingGeometry();
   const keelGeometry = new BoxGeometry(0.1, 0.09, 2.35);
   const crossbarGeometry = new BoxGeometry(2.9, 0.06, 0.06);
   const controlBarGeometry = new BoxGeometry(0.72, 0.055, 0.055);
-  geometries.push(wingGeometry, keelGeometry, crossbarGeometry, controlBarGeometry);
+  geometries.push(keelGeometry, crossbarGeometry, controlBarGeometry);
+
+  // 左右翼面各自成组，翼根为旋转原点：高速时翼尖下压，大坡度时整片上反。
+  // 小翼与前缘管跟翼面同组，弯折时不会和帆布脱开。
+  const leftWing = new Group();
+  leftWing.name = 'glider-wing-left';
+  const rightWing = new Group();
+  rightWing.name = 'glider-wing-right';
+  for (const side of [-1, 1] as const) {
+    const group = side < 0 ? leftWing : rightWing;
+    const wingGeometry = createWingGeometry(side);
+    const wingletGeometry = createWingletGeometry(side);
+    geometries.push(wingGeometry, wingletGeometry);
+    group.add(
+      new Mesh(wingGeometry, wingMaterial),
+      new Mesh(wingletGeometry, wingMaterial),
+    );
+    for (const [t0, t1] of [
+      [0, 0.5],
+      [0.5, 1],
+    ] as const) {
+      group.add(makeStrut(leadingPoint(side, t0), leadingPoint(side, t1), 0.045));
+    }
+  }
 
   const keel = new Mesh(keelGeometry, frameMaterial);
   keel.position.set(0, 0.06, -0.12);
@@ -248,24 +282,7 @@ export function createGliderModel(): GliderModel {
   const leftStrut = makeStrut([-1.0, 0.0, -0.48], [-0.35, -1.03, 0.2], 0.045);
   const rightStrut = makeStrut([1.0, 0.0, -0.48], [0.35, -1.03, 0.2], 0.045);
 
-  // 前缘管：沿两侧前缘分两段，给翼面一条深色轮廓，远看也有厚度。
-  const leadingStruts: Mesh[] = [];
-  for (const side of [-1, 1] as const) {
-    for (const [t0, t1] of [
-      [0, 0.5],
-      [0.5, 1],
-    ] as const) {
-      leadingStruts.push(
-        makeStrut(leadingPoint(side, t0), leadingPoint(side, t1), 0.045),
-      );
-    }
-  }
-
-  const leftWingletGeometry = createWingletGeometry(-1);
-  const rightWingletGeometry = createWingletGeometry(1);
-  geometries.push(leftWingletGeometry, rightWingletGeometry);
-  const leftWinglet = new Mesh(leftWingletGeometry, wingMaterial);
-  const rightWinglet = new Mesh(rightWingletGeometry, wingMaterial);
+  // 前缘管已按左右翼加入对应 wing group，这里不再单独维护。
 
   // 挂在 A 字架下的飞行员：趴姿、双手握杆、双腿向后并拢。
   // 人体尺度按约 1.9 m 建模，和 7.2 m 翼展放在一起才不像挂了个玩偶。
@@ -333,10 +350,8 @@ export function createGliderModel(): GliderModel {
   );
 
   thirdPerson.add(
-    new Mesh(wingGeometry, wingMaterial),
-    leftWinglet,
-    rightWinglet,
-    ...leadingStruts,
+    leftWing,
+    rightWing,
     keel,
     crossbar,
     controlBar,
@@ -365,10 +380,43 @@ export function createGliderModel(): GliderModel {
   };
   buildFirstPersonTips();
 
+  // 翼面与飞行员都是逐帧的柔性响应，不改变骨架本身的刚性。
+  const flight = playerConfig.flight;
+  let wingFlex = 0;
+  const update = (dt: number, motion: GliderMotion): void => {
+    if (dt <= 0) {
+      return;
+    }
+    const k = 1 - Math.exp(-6 * dt);
+    const speed01 = Math.min(
+      1,
+      Math.max(
+        0,
+        (motion.speed - flight.trimSpeed) / (flight.maxSpeed - flight.trimSpeed),
+      ),
+    );
+    const load = Math.min(1, Math.abs(motion.bank) / flight.maxBank);
+    // 高速时翼尖被气流压得略收，压坡拉升时整片上反；左右对称。
+    const targetFlex = load * 0.05 - speed01 * 0.04;
+    wingFlex += (targetFlex - wingFlex) * k;
+    leftWing.rotation.z = -wingFlex;
+    rightWing.rotation.z = wingFlex;
+
+    // 悬挂在翼下的飞行员不跟机身一起转死：压坡时向弯外摆，俯仰变化时前后荡。
+    const targetPilotBank = -motion.bank * 0.22;
+    const targetPilotPitch = Math.min(
+      0.12,
+      Math.max(-0.12, motion.pitchRate * 0.03),
+    );
+    pilot.rotation.z += (targetPilotBank - pilot.rotation.z) * k;
+    pilot.rotation.x += (targetPilotPitch - pilot.rotation.x) * k;
+  };
+
   let disposed = false;
   return {
     thirdPerson,
     firstPerson,
+    update,
     dispose(): void {
       if (disposed) {
         return;

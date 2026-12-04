@@ -35,7 +35,7 @@ describe('scatterPositions', () => {
       expect(Math.hypot(item.x, item.z)).toBeLessThanOrEqual(spec.radius);
       const worldY = sampler(spec.centerX + item.x, spec.centerZ + item.z);
       expect(item.y).toBeCloseTo(worldY, 5);
-      expect(item.y / spec.amplitude).toBeLessThanOrEqual(0.75);
+      expect((item.y - spec.baseY) / spec.amplitude).toBeLessThanOrEqual(0.75);
     }
   });
 

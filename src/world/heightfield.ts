@@ -16,10 +16,10 @@ export function createHeightSampler(spec: IslandSpec): HeightSampler {
     const dz = z - spec.centerZ;
     const r = Math.sqrt(dx * dx + dz * dz) / spec.radius;
     if (r >= 1) {
-      return 0;
+      return spec.baseY;
     }
     const mask = smoothstep(1.0, 0.6, r);
     const base = noise.fbm(x * worldConfig.noiseScale, z * worldConfig.noiseScale);
-    return base * mask * spec.amplitude;
+    return spec.baseY + base * mask * spec.amplitude;
   };
 }

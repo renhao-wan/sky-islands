@@ -6,6 +6,8 @@ describe('createFog', () => {
   it('使用配置的颜色与密度', () => {
     const fog = createFog();
     expect(fog.density).toBe(renderConfig.fog.density);
-    expect(fog.color.getHexString()).toBe('cfe3f2');
+    expect(fog.color.getHexString()).toBe(
+      renderConfig.fog.color.toString().replace('#', ''),
+    );
   });
 });

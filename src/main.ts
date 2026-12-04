@@ -6,6 +6,7 @@ import { createLighthouseManager } from './lighthouse/LighthouseManager';
 import { pickLighthouseSites } from './lighthouse/placement';
 import { GliderController } from './player/GliderController';
 import { createCheckpointRings } from './render/checkpointRings';
+import { createLandmarkField } from './render/landmarkField';
 import { createFlashLayer, createWeatherFx } from './render/weatherFx';
 import { createThermalVisuals } from './render/thermals';
 import { createWeatherVisuals } from './render/weatherVisuals';
@@ -57,6 +58,8 @@ const checkpoints = createCheckpointRings(
   engine.scene,
   buildCheckpointRoute(sites, checkpointConfig),
 );
+// 主线航线之外，按玩家所在位置滚动生成装饰地标，飞远后仍然有目标可看、可钻。
+const landmarks = createLandmarkField(engine.scene);
 
 const controller = new GliderController(
   engine.camera,
@@ -126,6 +129,7 @@ engine.onUpdate((dt) => {
     );
   }
   world.update(dt, controller.position);
+  landmarks.update(dt, controller.position);
   manager.update(dt, controller.position);
   const newlyPassed = checkpoints.update(dt, controller.position);
   if (newlyPassed > 0) {
@@ -156,6 +160,7 @@ if (import.meta.env.DEV) {
     manager,
     thermals,
     checkpoints,
+    landmarks,
     weather,
     weatherVisuals,
     weatherFx,

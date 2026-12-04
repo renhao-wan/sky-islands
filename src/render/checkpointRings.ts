@@ -18,7 +18,8 @@ export interface CheckpointRings {
   dispose(): void;
 }
 
-const IDLE_COLOR = '#43d4ff';
+// 未穿过的环是淡青色的引导标记，不抢画面；穿过后才转成暖黄。
+const IDLE_COLOR = '#8fd6e8';
 const PASSED_COLOR = '#ffcf8a';
 
 export function createCheckpointRings(
@@ -43,7 +44,7 @@ export function createCheckpointRings(
     const material = new MeshBasicMaterial({
       color: IDLE_COLOR,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.5,
       // 蓝天背景下加色混合会被冲成白色，这里用普通混合保住环的青色轮廓。
       depthWrite: false,
     });
@@ -108,9 +109,9 @@ export function createCheckpointRings(
           const kick = Math.max(0, 1 - flash[i] / 0.9);
           const scale = 1 + kick * 0.22;
           meshes[i].scale.setScalar(scale);
-          material.opacity = 0.22 + kick * 0.5;
+          material.opacity = 0.12 + kick * 0.32;
         } else {
-          material.opacity = 0.78 + Math.sin(elapsed * 2 + i * 1.7) * 0.14;
+          material.opacity = 0.44 + Math.sin(elapsed * 2 + i * 1.7) * 0.1;
         }
       }
 

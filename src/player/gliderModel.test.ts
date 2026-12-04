@@ -1,4 +1,4 @@
-import { Box3, Vector3 } from 'three';
+import { Box3, Group, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createGliderModel } from './gliderModel';
 
@@ -41,5 +41,44 @@ describe('createGliderModel', () => {
     const model = createGliderModel();
     model.dispose();
     expect(() => model.dispose()).not.toThrow();
+  });
+});
+
+describe('GliderModel.update', () => {
+  const wing = (model: ReturnType<typeof createGliderModel>, side: 'left' | 'right') => {
+    const group = model.thirdPerson.getObjectByName(`glider-wing-${side}`);
+    expect(group).toBeInstanceOf(Group);
+    return group as Group;
+  };
+
+  it('高速时两侧翼尖对称下压', () => {
+    const model = createGliderModel();
+    model.update(0.5, { speed: 88, bank: 0, pitchRate: 0 });
+    const left = wing(model, 'left');
+    const right = wing(model, 'right');
+    expect(left.rotation.z).toBeGreaterThan(1e-4);
+    expect(right.rotation.z).toBeLessThan(-1e-4);
+    expect(right.rotation.z).toBeCloseTo(-left.rotation.z, 6);
+    model.dispose();
+  });
+
+  it('大坡度拉升时翼面上反且飞行员向弯外摆', () => {
+    const model = createGliderModel();
+    model.update(0.5, { speed: 34, bank: 0.7, pitchRate: 0 });
+    const left = wing(model, 'left');
+    const right = wing(model, 'right');
+    expect(right.rotation.z).toBeGreaterThan(1e-3);
+    expect(left.rotation.z).toBeCloseTo(-right.rotation.z, 6);
+    const pilot = model.thirdPerson.getObjectByName('glider-pilot') as Group;
+    expect(pilot.rotation.z).toBeLessThan(0);
+    model.dispose();
+  });
+
+  it('dt 为 0 时保持姿态不变', () => {
+    const model = createGliderModel();
+    model.update(0, { speed: 88, bank: 0.7, pitchRate: 2 });
+    expect(wing(model, 'left').rotation.z).toBe(0);
+    expect(wing(model, 'right').rotation.z).toBe(0);
+    model.dispose();
   });
 });
