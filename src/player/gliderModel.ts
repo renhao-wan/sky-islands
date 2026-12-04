@@ -22,12 +22,12 @@ export interface GliderModel {
 
 type Rgb = readonly [number, number, number];
 
-const CREAM: Rgb = [1.0, 0.96, 0.88];
-const AMBER: Rgb = [0.95, 0.64, 0.3];
-const SHADE: Rgb = [0.86, 0.78, 0.62];
+const CREAM: Rgb = [0.97, 0.92, 0.8];
+const AMBER: Rgb = [0.94, 0.62, 0.28];
+const SHADE: Rgb = [0.82, 0.72, 0.56];
 
 // 全翼展；两片翼面各占一半，翼尖略窄形成后掠。
-const HALF_SPAN = 3.8;
+const HALF_SPAN = 3.6;
 const SEGMENTS = 8;
 
 function mix(from: Rgb, to: Rgb, t: number): Rgb {
@@ -66,17 +66,17 @@ function pushTriangle(
 function leadingPoint(side: number, t: number): [number, number, number] {
   return [
     side * HALF_SPAN * t,
-    0.16 + 0.62 * Math.pow(t, 1.6),
-    -1.55 + 0.5 * t * t,
+    0.12 + 0.36 * Math.pow(t, 1.7),
+    -1.35 + 0.62 * t * t,
   ];
 }
 
 // 后缘：比前缘短，弦长从翼根到翼尖逐渐收窄。
 function trailingPoint(side: number, t: number): [number, number, number] {
   return [
-    side * HALF_SPAN * 0.9 * t,
-    0.05 + 0.62 * Math.pow(t, 1.6),
-    0.92 - 0.22 * t * t,
+    side * HALF_SPAN * 0.94 * t,
+    0.04 + 0.36 * Math.pow(t, 1.7),
+    1.16 - 0.64 * t * t,
   ];
 }
 
@@ -117,8 +117,8 @@ function createWingletGeometry(side: number): BufferGeometry {
     new BufferAttribute(
       new Float32Array([
         tip[0], tip[1] - 0.04, tip[2],
-        tip[0] - 0.24 * side, tip[1] + 0.58, tip[2] - 0.3,
-        tip[0] - 0.62 * side, tip[1] + 0.02, tip[2] - 0.12,
+        tip[0] - 0.2 * side, tip[1] + 0.42, tip[2] - 0.24,
+        tip[0] - 0.5 * side, tip[1] + 0.02, tip[2] - 0.1,
       ]),
       3,
     ),
@@ -162,27 +162,46 @@ export function createGliderModel(): GliderModel {
   firstPerson.name = 'glider-first-person';
 
   const geometries: BufferGeometry[] = [];
+  // 帆布翼面：偏暖的米白，在浅色天空前也能看出轮廓。
   const wingMaterial = new MeshPhysicalMaterial({
     vertexColors: true,
     flatShading: true,
-    roughness: 0.72,
+    roughness: 0.82,
     metalness: 0,
     side: DoubleSide,
-    // 黄昏与逆光下也保持可辨，避免整片翼沉进暗色背景。
-    emissive: '#4a3a28',
-    emissiveIntensity: 0.3,
+    // 轻微自发光兜底，逆光时翼面不会整片沉成灰色。
+    emissive: '#3a2c1c',
+    emissiveIntensity: 0.16,
     // 帆布在逆光时有一点绒面反光，比纯 Standard 材质更像织物。
-    sheen: 0.5,
+    sheen: 0.4,
     sheenColor: '#ffe3b0',
-    sheenRoughness: 0.55,
-    envMapIntensity: 0.8,
+    sheenRoughness: 0.6,
+    envMapIntensity: 0.7,
   });
   const frameMaterial = new MeshStandardMaterial({
-    color: '#4a4238',
+    color: '#3d3830',
     flatShading: true,
-    roughness: 0.32,
-    metalness: 0.55,
+    roughness: 0.36,
+    metalness: 0.5,
     envMapIntensity: 1,
+  });
+  // 吊带与座袋：织物，和金属骨架区分开。
+  const strapMaterial = new MeshStandardMaterial({
+    color: '#8c6c3e',
+    roughness: 0.92,
+    metalness: 0,
+  });
+  const pilotMaterial = new MeshStandardMaterial({
+    color: '#31404f',
+    flatShading: true,
+    roughness: 0.85,
+    metalness: 0,
+  });
+  const helmetMaterial = new MeshStandardMaterial({
+    color: '#e8dcc2',
+    flatShading: true,
+    roughness: 0.55,
+    metalness: 0,
   });
   // 第一人称看到的是翼尖背面，日光从上方照不到，直接用无光照材质，
   // 保证翼尖始终是亮色而不是两块黑三角。
@@ -212,22 +231,35 @@ export function createGliderModel(): GliderModel {
   };
 
   const wingGeometry = createWingGeometry();
-  const keelGeometry = new BoxGeometry(0.14, 0.12, 2.6);
-  const crossbarGeometry = new BoxGeometry(4.4, 0.08, 0.08);
-  const controlBarGeometry = new BoxGeometry(0.8, 0.07, 0.07);
+  const keelGeometry = new BoxGeometry(0.1, 0.09, 2.35);
+  const crossbarGeometry = new BoxGeometry(2.9, 0.06, 0.06);
+  const controlBarGeometry = new BoxGeometry(0.72, 0.055, 0.055);
   geometries.push(wingGeometry, keelGeometry, crossbarGeometry, controlBarGeometry);
 
   const keel = new Mesh(keelGeometry, frameMaterial);
-  keel.position.set(0, 0.0, -0.35);
+  keel.position.set(0, 0.06, -0.12);
   const crossbar = new Mesh(crossbarGeometry, frameMaterial);
   // 横梁放在翼面下方，避免从上方看时从帆布里露出来。
-  crossbar.position.set(0, 0.02, -0.62);
+  crossbar.position.set(0, 0.0, -0.5);
   const controlBar = new Mesh(controlBarGeometry, frameMaterial);
-  controlBar.position.set(0, -1.14, 0.12);
+  controlBar.position.set(0, -1.04, 0.2);
 
   // A 字架：两根斜杆从横梁两侧向下收拢到控制杆。
-  const leftStrut = makeStrut([-1.05, 0.02, -0.58], [-0.4, -1.12, 0.12], 0.045);
-  const rightStrut = makeStrut([1.05, 0.02, -0.58], [0.4, -1.12, 0.12], 0.045);
+  const leftStrut = makeStrut([-1.0, 0.0, -0.48], [-0.35, -1.03, 0.2], 0.045);
+  const rightStrut = makeStrut([1.0, 0.0, -0.48], [0.35, -1.03, 0.2], 0.045);
+
+  // 前缘管：沿两侧前缘分两段，给翼面一条深色轮廓，远看也有厚度。
+  const leadingStruts: Mesh[] = [];
+  for (const side of [-1, 1] as const) {
+    for (const [t0, t1] of [
+      [0, 0.5],
+      [0.5, 1],
+    ] as const) {
+      leadingStruts.push(
+        makeStrut(leadingPoint(side, t0), leadingPoint(side, t1), 0.045),
+      );
+    }
+  }
 
   const leftWingletGeometry = createWingletGeometry(-1);
   const rightWingletGeometry = createWingletGeometry(1);
@@ -235,48 +267,83 @@ export function createGliderModel(): GliderModel {
   const leftWinglet = new Mesh(leftWingletGeometry, wingMaterial);
   const rightWinglet = new Mesh(rightWingletGeometry, wingMaterial);
 
-  // 挂在 A 字架下的飞行员：第三人称能看见人影，飞行器才不只是空壳。
-  const pilotMaterial = new MeshStandardMaterial({
-    color: '#38434f',
-    flatShading: true,
-    roughness: 0.9,
-    metalness: 0,
-  });
-  const skinMaterial = new MeshStandardMaterial({
-    color: '#d8a47f',
-    flatShading: true,
-    roughness: 0.8,
-    metalness: 0,
-  });
+  // 挂在 A 字架下的飞行员：趴姿、双手握杆、双腿向后并拢。
+  // 人体尺度按约 1.9 m 建模，和 7.2 m 翼展放在一起才不像挂了个玩偶。
   const pilot = new Group();
   pilot.name = 'glider-pilot';
-  const torsoGeometry = new BoxGeometry(0.34, 0.16, 0.95);
-  const headGeometry = new SphereGeometry(0.17, 10, 8);
-  geometries.push(torsoGeometry, headGeometry);
-  const torso = new Mesh(torsoGeometry, pilotMaterial);
-  torso.position.set(0, -1.24, 0.28);
-  const head = new Mesh(headGeometry, skinMaterial);
-  head.position.set(0, -1.2, -0.44);
+
+  const bodyGeometry = new BoxGeometry(0.44, 0.22, 0.86);
+  const packGeometry = new BoxGeometry(0.34, 0.16, 0.4);
+  const helmetGeometry = new SphereGeometry(0.2, 12, 10);
+  const visorGeometry = new BoxGeometry(0.3, 0.06, 0.12);
+  const footGeometry = new BoxGeometry(0.14, 0.1, 0.26);
+  geometries.push(
+    bodyGeometry,
+    packGeometry,
+    helmetGeometry,
+    visorGeometry,
+    footGeometry,
+  );
+
+  const torso = new Mesh(bodyGeometry, pilotMaterial);
+  torso.position.set(0, -1.18, 0.34);
+  const pack = new Mesh(packGeometry, strapMaterial);
+  pack.position.set(0, -1.07, 0.42);
+  const helmet = new Mesh(helmetGeometry, helmetMaterial);
+  helmet.position.set(0, -1.1, -0.28);
+  const visor = new Mesh(visorGeometry, frameMaterial);
+  visor.position.set(0, -1.12, -0.45);
+
+  const leftFoot = new Mesh(footGeometry, pilotMaterial);
+  leftFoot.position.set(-0.14, -1.27, 1.42);
+  const rightFoot = new Mesh(footGeometry, pilotMaterial);
+  rightFoot.position.set(0.14, -1.27, 1.42);
+
   pilot.add(
     torso,
-    head,
-    // 双手抓着控制杆。
-    makeStrut([-0.17, -1.2, -0.08], [-0.37, -1.12, 0.14], 0.05, pilotMaterial),
-    makeStrut([0.17, -1.2, -0.08], [0.37, -1.12, 0.14], 0.05, pilotMaterial),
+    pack,
+    helmet,
+    visor,
+    leftFoot,
+    rightFoot,
+    // 双臂向前伸，握住控制杆两端。
+    makeStrut([-0.2, -1.13, 0.06], [-0.38, -1.1, 0.02], 0.05, pilotMaterial),
+    makeStrut([-0.38, -1.1, 0.02], [-0.34, -1.03, 0.2], 0.045, pilotMaterial),
+    makeStrut([0.2, -1.13, 0.06], [0.38, -1.1, 0.02], 0.05, pilotMaterial),
+    makeStrut([0.38, -1.1, 0.02], [0.34, -1.03, 0.2], 0.045, pilotMaterial),
     // 双腿向后并拢。
-    makeStrut([-0.1, -1.26, 0.72], [-0.12, -1.3, 1.3], 0.055, pilotMaterial),
-    makeStrut([0.1, -1.26, 0.72], [0.12, -1.3, 1.3], 0.055, pilotMaterial),
+    makeStrut([-0.12, -1.2, 0.74], [-0.14, -1.24, 1.04], 0.07, pilotMaterial),
+    makeStrut([-0.14, -1.24, 1.04], [-0.14, -1.26, 1.32], 0.06, pilotMaterial),
+    makeStrut([0.12, -1.2, 0.74], [0.14, -1.24, 1.04], 0.07, pilotMaterial),
+    makeStrut([0.14, -1.24, 1.04], [0.14, -1.26, 1.32], 0.06, pilotMaterial),
+  );
+
+  // 中央吊带：把飞行员和翼面连起来，悬挂关系才看得出来。
+  const leftStrap = makeStrut(
+    [-0.05, 0.1, -0.12],
+    [-0.13, -1.08, 0.06],
+    0.02,
+    strapMaterial,
+  );
+  const rightStrap = makeStrut(
+    [0.05, 0.1, -0.12],
+    [0.13, -1.08, 0.06],
+    0.02,
+    strapMaterial,
   );
 
   thirdPerson.add(
     new Mesh(wingGeometry, wingMaterial),
     leftWinglet,
     rightWinglet,
+    ...leadingStruts,
     keel,
     crossbar,
     controlBar,
     leftStrut,
     rightStrut,
+    leftStrap,
+    rightStrap,
     pilot,
   );
 
@@ -312,9 +379,10 @@ export function createGliderModel(): GliderModel {
       }
       wingMaterial.dispose();
       frameMaterial.dispose();
+      strapMaterial.dispose();
       firstPersonMaterial.dispose();
       pilotMaterial.dispose();
-      skinMaterial.dispose();
+      helmetMaterial.dispose();
       thirdPerson.clear();
       firstPerson.clear();
     },

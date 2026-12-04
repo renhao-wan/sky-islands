@@ -50,9 +50,12 @@ export const playerConfig = {
   // 姿态保持式飞行模型：W/S 压/拉机头，A/D 压坡盘旋，松手自动回平。
   flight: {
     trimSpeed: 34,
-    minSpeed: 12,
+    // 最低速度留出足够前进感：拉杆减速也不会掉到近乎悬停。
+    minSpeed: 20,
     maxSpeed: 88,
+    // 俯冲可以压得更深，抬头幅度收窄，避免拉杆变成急刹后仰。
     maxPitch: (30 * Math.PI) / 180,
+    maxClimbPitch: (18 * Math.PI) / 180,
     pitchRate: (50 * Math.PI) / 180,
     pitchReturnRate: (60 * Math.PI) / 180,
     maxBank: (44 * Math.PI) / 180,

@@ -23,7 +23,13 @@ export interface FlightConfig {
   pitchRate: number;
   /** 松杆后姿态回中的角速度（rad/s）。 */
   pitchReturnRate: number;
+  /** 最大俯冲角（低头，弧度）。 */
   maxPitch: number;
+  /**
+   * 最大抬头角（弧度）。缺省与 maxPitch 相同。
+   * 抬头过大时速度会被压得很低，滑翔翼看起来像急刹悬停，所以单独收窄。
+   */
+  maxClimbPitch?: number;
   bankRate: number;
   bankReturnRate: number;
   maxBank: number;
@@ -69,7 +75,11 @@ export function stepFlight(
   dt: number,
   config: FlightConfig,
 ): void {
-  const pitchTarget = clamp(input.pitch, -1, 1) * config.maxPitch;
+  const pitchInput = clamp(input.pitch, -1, 1);
+  // 抬头与俯冲允许的角度不同：低头可以压到 maxPitch，抬头只到 maxClimbPitch。
+  const pitchLimit =
+    pitchInput > 0 ? (config.maxClimbPitch ?? config.maxPitch) : config.maxPitch;
+  const pitchTarget = pitchInput * pitchLimit;
   state.pitch = approach(
     state.pitch,
     pitchTarget,

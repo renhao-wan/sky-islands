@@ -20,6 +20,7 @@ const config: FlightConfig = {
   pitchRate: Math.PI / 4,
   pitchReturnRate: Math.PI / 3,
   maxPitch: (30 * Math.PI) / 180,
+  maxClimbPitch: (18 * Math.PI) / 180,
   bankRate: Math.PI / 3,
   bankReturnRate: Math.PI / 3,
   maxBank: (45 * Math.PI) / 180,
@@ -84,6 +85,21 @@ describe('stepFlight 姿态保持', () => {
       stepFlight(climb, { pitch: 1, bank: 0 }, 1 / 60, config);
     }
     expect(climb.speed).toBeLessThan(60);
+  });
+
+  it('抬头幅度小于俯冲幅度，拉杆不会变成急刹悬停', () => {
+    const climb = makeState();
+    for (let i = 0; i < 120; i++) {
+      stepFlight(climb, { pitch: 1, bank: 0 }, 1 / 60, config);
+    }
+    expect(climb.pitch).toBeCloseTo(config.maxClimbPitch!, 5);
+    expect(climb.pitch).toBeLessThan(config.maxPitch);
+
+    const dive = makeState();
+    for (let i = 0; i < 120; i++) {
+      stepFlight(dive, { pitch: -1, bank: 0 }, 1 / 60, config);
+    }
+    expect(dive.pitch).toBeCloseTo(-config.maxPitch, 5);
   });
 
   it('速度被限制在区间内', () => {
