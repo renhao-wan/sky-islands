@@ -112,6 +112,7 @@ engine.onUpdate((dt) => {
       engine.camera.position,
       elapsed,
       controller.velocity,
+      dt,
     );
     flashLayer.set(weatherFx.update(weatherSample, dt));
     hud.setWeather(

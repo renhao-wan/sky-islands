@@ -19,8 +19,9 @@ import { mulberry32 } from '../world/noise';
 import type { HurricaneZone, WeatherSample } from '../world/weather';
 
 /**
- * 粒子在盒子内的循环坐标，范围 [-box/2, box/2)。
- * 顶点着色器使用同一公式；这里保留纯函数用于测试与文档。
+ * 恒定速度下的粒子回绕位置（范围 [-box/2, box/2)）。
+ * 仅作参考/测试用途；运行时顶点着色器改用逐帧累积的 `uDrift` 求位置，
+ * 这样玩家速度变化时不会出现「瞬时速度 × 绝对时间」的 t·dv/dt 跳变。
  */
 export function precipitationOffset(
   seed: number,
@@ -32,6 +33,50 @@ export function precipitationOffset(
   return (value < 0 ? value + box : value) - box / 2;
 }
 
+/**
+ * 粒子相对速度 = 风 − 玩家速度，竖直方向再叠加下落速度。
+ * 写入 target 并返回，避免每帧分配临时向量。
+ */
+export function particleVelocity(
+  windX: number,
+  windZ: number,
+  playerVelocity: Vector3 | undefined,
+  fallSpeed: number,
+  target = new Vector3(),
+): Vector3 {
+  target.set(
+    windX - (playerVelocity?.x ?? 0),
+    -fallSpeed - (playerVelocity?.y ?? 0),
+    windZ - (playerVelocity?.z ?? 0),
+  );
+  return target;
+}
+
+function wrapDrift(value: number, box: number): number {
+  if (!Number.isFinite(value) || !(box > 0)) {
+    return 0;
+  }
+  const wrapped = value % box;
+  return wrapped < 0 ? wrapped + box : wrapped;
+}
+
+/**
+ * 把一帧的速度积分进漂移向量：`drift += velocity × dt`，再按盒子尺寸回绕。
+ * 位置是速度的积分，玩家转弯/加减速时只产生连续位移；负或非有限 dt 按 0 处理。
+ */
+export function advanceDrift(
+  drift: Vector3,
+  velocity: Vector3,
+  dt: number,
+  box: Vector3,
+): Vector3 {
+  const step = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+  drift.x = wrapDrift(drift.x + velocity.x * step, box.x);
+  drift.y = wrapDrift(drift.y + velocity.y * step, box.y);
+  drift.z = wrapDrift(drift.z + velocity.z * step, box.z);
+  return drift;
+}
+
 export interface WeatherVisuals {
   group: Group;
   update(
@@ -39,6 +84,7 @@ export interface WeatherVisuals {
     cameraPosition: Vector3,
     time: number,
     playerVelocity?: Vector3,
+    dt?: number,
   ): void;
   dispose(): void;
 }
@@ -48,7 +94,7 @@ const PRECIPITATION_VISIBLE_EPSILON = 0.01;
 
 /** 雨丝：每顶点存 0..1 的随机种子 xyz，两个端点共享同一 seed，用 aEndpoint 区分。 */
 const RAIN_VERTEX_SHADER = `
-uniform float uTime;
+uniform vec3 uDrift;
 uniform vec2 uWind;
 uniform vec3 uPlayerVelocity;
 uniform vec3 uBox;
@@ -64,7 +110,9 @@ void main() {
     uWind.y - uPlayerVelocity.z
   );
   vec3 seed = position;
-  vec3 p = mod(seed * uBox + velocity * uTime, uBox) - uBox * 0.5;
+  // 位置是相对速度的逐帧积分（uDrift），不再用 velocity × 绝对时间，
+  // 玩家转弯/加减速时不会产生 t·dv/dt 跳变。
+  vec3 p = mod(seed * uBox + uDrift, uBox) - uBox * 0.5;
   // 第二端点沿速度方向后移：风把雨吹斜，玩家速度把雨丝拉长。
   p -= normalize(velocity) * uLength * aEndpoint;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -80,24 +128,18 @@ void main() {
 }
 `;
 
-/** 雪花：同样用种子 + uTime 在顶点着色器里计算位置，并叠加水平飘动。 */
+/** 雪花：同样用种子 + 累积漂移在顶点着色器里计算位置，并叠加水平飘动。 */
 const SNOW_VERTEX_SHADER = `
 uniform float uTime;
-uniform vec2 uWind;
-uniform vec3 uPlayerVelocity;
+uniform vec3 uDrift;
 uniform vec3 uBox;
-uniform float uFallSpeed;
 uniform float uSway;
 uniform float uSize;
 
 void main() {
-  vec3 velocity = vec3(
-    uWind.x - uPlayerVelocity.x,
-    -uFallSpeed - uPlayerVelocity.y,
-    uWind.y - uPlayerVelocity.z
-  );
   vec3 seed = position;
-  vec3 p = mod(seed * uBox + velocity * uTime, uBox) - uBox * 0.5;
+  vec3 p = mod(seed * uBox + uDrift, uBox) - uBox * 0.5;
+  // 飘动是周期项，直接使用绝对时间不会累积误差。
   p.x += sin(uTime * 0.9 + seed.y * 12.0) * uSway;
   p.z += cos(uTime * 0.7 + seed.x * 9.0) * uSway;
   vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
@@ -116,7 +158,7 @@ void main() {
   if (radius > 0.5) {
     discard;
   }
-  float alpha = smoothstep(0.5, 0.1, radius);
+  float alpha = 1.0 - smoothstep(0.1, 0.5, radius);
   gl_FragColor = vec4(uColor, alpha * uOpacity);
 }
 `;
@@ -161,18 +203,17 @@ export function createWeatherVisuals(
   const rainGeometry = new BufferGeometry();
   rainGeometry.setAttribute('position', new BufferAttribute(rainSeeds, 3));
   rainGeometry.setAttribute('aEndpoint', new BufferAttribute(rainEndpoints, 1));
+  const rainBox = new Vector3(
+    rainConfig.box.x,
+    rainConfig.box.y,
+    rainConfig.box.z,
+  );
   const rainUniforms = {
-    uTime: { value: 0 },
+    uDrift: { value: new Vector3(0, 0, 0) },
     uWind: { value: new Vector2(0, 0) },
     uPlayerVelocity: { value: new Vector3(0, 0, 0) },
     uOpacity: { value: 0 },
-    uBox: {
-      value: new Vector3(
-        rainConfig.box.x,
-        rainConfig.box.y,
-        rainConfig.box.z,
-      ),
-    },
+    uBox: { value: rainBox },
     uFallSpeed: { value: rainConfig.fallSpeed },
     uLength: { value: rainConfig.length },
     uColor: { value: new Color(rainConfig.color) },
@@ -198,18 +239,19 @@ export function createWeatherVisuals(
   }
   const snowGeometry = new BufferGeometry();
   snowGeometry.setAttribute('position', new BufferAttribute(snowSeeds, 3));
+  const snowBox = new Vector3(
+    snowConfig.box.x,
+    snowConfig.box.y,
+    snowConfig.box.z,
+  );
   const snowUniforms = {
     uTime: { value: 0 },
+    uDrift: { value: new Vector3(0, 0, 0) },
+    // 位置由 uDrift 积分；速度相关 uniform 仍逐帧写入，便于调试与和雨共用数据路径。
     uWind: { value: new Vector2(0, 0) },
     uPlayerVelocity: { value: new Vector3(0, 0, 0) },
     uOpacity: { value: 0 },
-    uBox: {
-      value: new Vector3(
-        snowConfig.box.x,
-        snowConfig.box.y,
-        snowConfig.box.z,
-      ),
-    },
+    uBox: { value: snowBox },
     uFallSpeed: { value: snowConfig.fallSpeed },
     uSway: { value: snowConfig.sway },
     uSize: { value: snowConfig.size },
@@ -251,6 +293,27 @@ export function createWeatherVisuals(
     columns.push(column);
   }
 
+  const rainDrift = new Vector3();
+  const snowDrift = new Vector3();
+  const rainVelocity = new Vector3();
+  const snowVelocity = new Vector3();
+  let lastTime: number | null = null;
+
+  /** 显式 dt 优先；否则用相邻 time 差兜底，clamp 到 [0, 0.1] 防止时间跳变。 */
+  const frameDelta = (time: number, dt?: number): number => {
+    if (dt !== undefined) {
+      return Number.isFinite(dt) ? Math.max(0, dt) : 0;
+    }
+    if (
+      lastTime === null ||
+      !Number.isFinite(lastTime) ||
+      !Number.isFinite(time)
+    ) {
+      return 0;
+    }
+    return Math.min(Math.max(time - lastTime, 0), 0.1);
+  };
+
   let disposed = false;
   return {
     group: root,
@@ -259,12 +322,37 @@ export function createWeatherVisuals(
       cameraPosition: Vector3,
       time: number,
       playerVelocity?: Vector3,
+      dt?: number,
     ): void {
       if (disposed) {
         return;
       }
-      // 粒子盒跟随相机；顶点位置全部由着色器按 uTime 计算。
+      const delta = frameDelta(time, dt);
+      if (Number.isFinite(time)) {
+        lastTime = time;
+      }
+
+      // 粒子盒跟随相机；顶点位置全部由着色器按累积漂移计算。
       particles.position.copy(cameraPosition);
+
+      // 雨雪下落速度不同，必须各自积分；即使当前不可见也持续累积，
+      // 切换降水类型时位置才不会从零重新开始。
+      particleVelocity(
+        sample.windX,
+        sample.windZ,
+        playerVelocity,
+        rainConfig.fallSpeed,
+        rainVelocity,
+      );
+      advanceDrift(rainDrift, rainVelocity, delta, rainBox);
+      particleVelocity(
+        sample.windX,
+        sample.windZ,
+        playerVelocity,
+        snowConfig.fallSpeed,
+        snowVelocity,
+      );
+      advanceDrift(snowDrift, snowVelocity, delta, snowBox);
 
       const isRain =
         sample.precipitation === 'rain' &&
@@ -276,7 +364,7 @@ export function createWeatherVisuals(
       snow.visible = isSnow;
 
       if (isRain) {
-        rainUniforms.uTime.value = time;
+        rainUniforms.uDrift.value.copy(rainDrift);
         rainUniforms.uWind.value.set(sample.windX, sample.windZ);
         copyPlayerVelocity(rainUniforms.uPlayerVelocity.value, playerVelocity);
         rainUniforms.uOpacity.value =
@@ -285,6 +373,7 @@ export function createWeatherVisuals(
 
       if (isSnow) {
         snowUniforms.uTime.value = time;
+        snowUniforms.uDrift.value.copy(snowDrift);
         snowUniforms.uWind.value.set(sample.windX, sample.windZ);
         copyPlayerVelocity(snowUniforms.uPlayerVelocity.value, playerVelocity);
         snowUniforms.uOpacity.value =
