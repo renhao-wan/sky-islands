@@ -99,6 +99,95 @@ describe('WeatherField.sample 全局参数', () => {
   });
 });
 
+describe('降水强度过渡', () => {
+  const farAway = { x: 10000, y: 100, z: 10000 };
+
+  /** 找到同时包含指定相邻阶段对的种子，保证过渡测试不依赖某个种子的排列。 */
+  function findFieldWith(
+    pairs: ReadonlyArray<readonly [WeatherKind, WeatherKind]>,
+  ): WeatherField {
+    for (let seed = 0; seed < 5000; seed++) {
+      const field = createWeather(seed, spawn);
+      const matches = pairs.every(([from, to]) => {
+        const index = field.kinds.indexOf(from);
+        return field.kinds[(index + 1) % field.kinds.length] === to;
+      });
+      if (matches) {
+        return field;
+      }
+    }
+    throw new Error('未找到包含指定相邻阶段的种子');
+  }
+
+  it('每个相邻阶段对的完整 25 s 过渡中强度逐样本连续', () => {
+    const field = createWeather(5, spawn);
+    const step = 0.25;
+    const sampleCount = weatherConfig.transitionSeconds / step;
+    for (let index = 0; index < field.kinds.length; index++) {
+      const phaseStart = index * weatherConfig.phaseSeconds;
+      const transitionStart =
+        phaseStart + weatherConfig.phaseSeconds - weatherConfig.transitionSeconds;
+      let previous = field.sample(farAway, transitionStart).precipitationIntensity;
+      for (let i = 1; i <= sampleCount; i++) {
+        const time = transitionStart + i * step;
+        const current = field.sample(farAway, time).precipitationIntensity;
+        expect(Math.abs(current - previous)).toBeLessThanOrEqual(0.1);
+        previous = current;
+      }
+    }
+  });
+
+  it('阶段边界两侧降水强度连续', () => {
+    const field = createWeather(5, spawn);
+    for (let index = 0; index < field.kinds.length; index++) {
+      const boundary = (index + 1) * weatherConfig.phaseSeconds;
+      const before = field.sample(farAway, boundary - 0.001).precipitationIntensity;
+      const after = field.sample(farAway, boundary + 0.001).precipitationIntensity;
+      expect(Math.abs(before - after)).toBeLessThan(0.01);
+    }
+  });
+
+  it('rain → fog 与 storm → clear 的中点强度约为 0.5', () => {
+    const field = findFieldWith([
+      ['rain', 'fog'],
+      ['storm', 'clear'],
+    ]);
+    for (const [from] of [
+      ['rain', 'fog'],
+      ['storm', 'clear'],
+    ] as const) {
+      const index = field.kinds.indexOf(from);
+      const transitionStart =
+        index * weatherConfig.phaseSeconds +
+        weatherConfig.phaseSeconds -
+        weatherConfig.transitionSeconds;
+      const sample = field.sample(
+        farAway,
+        transitionStart + weatherConfig.transitionSeconds / 2,
+      );
+      expect(sample.precipitation).toBe('rain');
+      expect(sample.precipitationIntensity).toBeCloseTo(0.5, 2);
+    }
+  });
+});
+
+describe('飓风切向风', () => {
+  it('带东侧吹向北，保持逆时针', () => {
+    const field = createWeather(11, spawn, {
+      ...weatherConfig,
+      windSpeed: { clear: 0, rain: 0, fog: 0, snow: 0, storm: 0 },
+    });
+    const zone = field.zones[0];
+    const sample = field.sample(
+      { x: zone.x + zone.radius * 0.25, y: 100, z: zone.z },
+      phaseTime(field, 'clear'),
+    );
+    // 北 = -z：带东侧的逆时针切向风应吹向 -z。
+    expect(sample.windZ).toBeLessThan(0);
+    expect(Math.abs(sample.windZ)).toBeGreaterThan(Math.abs(sample.windX));
+  });
+});
+
 describe('snowStrengthAt', () => {
   it('雪线以下为 0，以上满强度，中间线性', () => {
     expect(snowStrengthAt(100)).toBe(0);

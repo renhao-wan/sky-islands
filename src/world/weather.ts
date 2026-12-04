@@ -250,24 +250,20 @@ export function createWeather(
       config.fogDensity[next],
       weight,
     );
-    let precipitation =
-      weight < 0.5
-        ? config.precipitation[current]
-        : config.precipitation[next];
-    let precipitationIntensity = precipitation === 'none' ? 0 : 1;
+    // 降水贡献：当前阶段与下一阶段对雨/雪的贡献用同一个 smoothstep 权重
+    // 线性混合，强度因此连续变化，不会在过渡中点硬切。
+    const currentPrecip = config.precipitation[current];
+    const nextPrecip = config.precipitation[next];
+    let rainContribution =
+      (currentPrecip === 'rain' ? 1 - weight : 0) +
+      (nextPrecip === 'rain' ? weight : 0);
+    let snowContribution =
+      (currentPrecip === 'snow' ? 1 - weight : 0) +
+      (nextPrecip === 'snow' ? weight : 0);
     let lightning =
       (current === 'storm' ? 1 - weight : 0) +
       (next === 'storm' ? weight : 0);
     let hurricane = 0;
-
-    // 高海拔局部降雪：全局降雨或飓风带内保持下雨，高海拔降雪只在非降雨天气生效。
-    const snow = snowStrengthAt(position.y, config);
-    if (snow > 0 && precipitation !== 'rain') {
-      precipitation = 'snow';
-      precipitationIntensity = Math.max(precipitationIntensity, snow);
-      sinkBoost += config.snowSink * snow;
-      fogDensity = Math.max(fogDensity, config.fogDensity.snow * snow);
-    }
 
     const angle =
       config.windDirectionRate * t +
@@ -292,18 +288,39 @@ export function createWeather(
       // 逆时针切向风 + 向心分量，越靠近风眼越强。
       const gust = bestStrength * config.hurricane.windMax;
       const inward = config.hurricane.inwardRatio;
-      windX += (-nz - nx * inward) * gust;
-      windZ += (nx - nz * inward) * gust;
+      windX += (nz - nx * inward) * gust;
+      windZ += (-nx - nz * inward) * gust;
       turbulence = Math.max(turbulence, bestStrength * config.hurricane.turbulence);
       sinkBoost = Math.max(sinkBoost, bestStrength * config.sinkBoost.storm);
       fogDensity = Math.max(fogDensity, bestStrength * config.fogDensity.storm);
       lightning = Math.max(lightning, bestStrength);
-      precipitation = 'rain';
-      precipitationIntensity = Math.max(
-        precipitationIntensity,
+      // 飓风带内保持降雨：雨贡献取全局与飓风的较大值，雪贡献清零。
+      rainContribution = Math.max(
+        rainContribution,
         bestStrength * config.hurricane.rain,
       );
+      snowContribution = 0;
     }
+
+    // 高海拔局部降雪：全局降雨或飓风带内保持降雨，不叠加局部雪；
+    // 非降雨时雪贡献随雨贡献淡出，保证过渡连续。
+    const snow = snowStrengthAt(position.y, config);
+    if (bestStrength <= 0 && snow > 0 && rainContribution < 1) {
+      const localSnow = snow * (1 - rainContribution);
+      snowContribution = Math.max(snowContribution, localSnow);
+      sinkBoost += config.snowSink * localSnow;
+      fogDensity = Math.max(fogDensity, config.fogDensity.snow * localSnow);
+    }
+
+    let precipitation: PrecipitationKind;
+    if (rainContribution <= 0 && snowContribution <= 0) {
+      precipitation = 'none';
+    } else if (rainContribution >= snowContribution) {
+      precipitation = 'rain';
+    } else {
+      precipitation = 'snow';
+    }
+    const precipitationIntensity = Math.max(rainContribution, snowContribution);
 
     const length = Math.hypot(windX, windZ);
     if (length > config.maxWindSpeed) {
