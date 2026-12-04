@@ -1,4 +1,4 @@
-import { NormalBlending } from 'three';
+import { Color, NormalBlending } from 'three';
 import { describe, expect, it } from 'vitest';
 import type {
   BufferGeometry,
@@ -40,7 +40,9 @@ describe('createLighthouseVisual', () => {
       lighthouseConfig.beamDimOpacity,
       5,
     );
-    expect(beam.material.uniforms.uColor.value.getHexString()).toBe('5c9cff');
+    expect(beam.material.uniforms.uColor.value.getHexString()).toBe(
+      new Color(lighthouseConfig.beamDimColor).getHexString(),
+    );
     expect(beam.material.blending).toBe(NormalBlending);
     visual.dispose();
   });
@@ -49,7 +51,9 @@ describe('createLighthouseVisual', () => {
     const visual = createLighthouseVisual();
     visual.setLit(1);
     const beam = visual.group.children[4] as Mesh<BufferGeometry, ShaderMaterial>;
-    expect(beam.material.uniforms.uColor.value.getHexString()).toBe('ffcf8a');
+    expect(beam.material.uniforms.uColor.value.getHexString()).toBe(
+      new Color(lighthouseConfig.beamLitColor).getHexString(),
+    );
     expect(beam.material.uniforms.uOpacity.value as number).toBeGreaterThan(
       lighthouseConfig.beamDimOpacity,
     );
