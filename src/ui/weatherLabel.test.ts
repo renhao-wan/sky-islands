@@ -43,6 +43,20 @@ describe('weatherLabel', () => {
     ).toBe('飓风');
   });
 
+  it('hurricane > 0.15 单独触发飓风文案', () => {
+    expect(weatherLabel(sample({ kind: 'storm', hurricane: 0.16 }))).toBe('飓风');
+    expect(weatherLabel(sample({ kind: 'storm', hurricane: 0.15 }))).not.toBe(
+      '飓风',
+    );
+  });
+
+  it('lightning > 0.4 单独触发飓风文案', () => {
+    expect(weatherLabel(sample({ kind: 'rain', lightning: 0.41 }))).toBe('飓风');
+    expect(weatherLabel(sample({ kind: 'rain', lightning: 0.4 }))).not.toBe(
+      '飓风',
+    );
+  });
+
   it('rain → fog 过渡中段按当前雾密度显示雾', () => {
     expect(
       weatherLabel(
