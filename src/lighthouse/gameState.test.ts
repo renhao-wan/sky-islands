@@ -42,6 +42,30 @@ describe('createLighthouseGame', () => {
     expect(result.ignited).toBeNull();
   });
 
+  it('水平距离恰好等于半径不点亮（严格小于）', () => {
+    const game = createLighthouseGame([site(0, 0, 0)]);
+    game.start();
+    expect(game.update({ x: 30, y: 0, z: 0 }, 1 / 60).ignited).toBeNull();
+  });
+
+  it('水平距离略小于半径时点亮', () => {
+    const game = createLighthouseGame([site(0, 0, 0)]);
+    game.start();
+    expect(game.update({ x: 29.99, y: 0, z: 0 }, 1 / 60).ignited).not.toBeNull();
+  });
+
+  it('垂直距离恰好等于高度不点亮（严格小于）', () => {
+    const game = createLighthouseGame([site(0, 0, 0)]);
+    game.start();
+    expect(game.update({ x: 0, y: 60, z: 0 }, 1 / 60).ignited).toBeNull();
+  });
+
+  it('垂直距离略小于高度时点亮', () => {
+    const game = createLighthouseGame([site(0, 0, 0)]);
+    game.start();
+    expect(game.update({ x: 0, y: 59.99, z: 0 }, 1 / 60).ignited).not.toBeNull();
+  });
+
   it('一帧最多点亮一座', () => {
     const game = createLighthouseGame([site(0, 0, 0), site(10, 0, 0)]);
     game.start();

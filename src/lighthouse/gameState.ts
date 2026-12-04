@@ -63,10 +63,11 @@ export function createLighthouseGame(sites: LighthouseSite[]): LighthouseGame {
         const dx = position.x - sites[i].position.x;
         const dz = position.z - sites[i].position.z;
         const dy = position.y - sites[i].position.y;
-        if (dx * dx + dz * dz > radiusSq) {
+        // 严格小于：恰好等于半径或高度时不算进入。
+        if (dx * dx + dz * dz >= radiusSq) {
           continue;
         }
-        if (Math.abs(dy) > lighthouseConfig.igniteHeight) {
+        if (Math.abs(dy) >= lighthouseConfig.igniteHeight) {
           continue;
         }
         ignited = sites[i];
