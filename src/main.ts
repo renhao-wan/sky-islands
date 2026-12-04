@@ -10,11 +10,12 @@ import { createFlashLayer, createWeatherFx } from './render/weatherFx';
 import { createThermalVisuals } from './render/thermals';
 import { createWeatherVisuals } from './render/weatherVisuals';
 import { createHud } from './ui/hud';
+import { formatWeatherText, weatherLabel, windDegrees } from './ui/weatherLabel';
 import { setupStartScreen, shouldShowOnUnlock } from './ui/startScreen';
 import { createGliderModel } from './player/gliderModel';
 import { buildCheckpointRoute } from './world/checkpoints';
 import { createThermals, thermalLiftAt } from './world/thermals';
-import { createWeather, type WeatherSample } from './world/weather';
+import { createWeather } from './world/weather';
 import { World } from './world/World';
 
 const app = document.getElementById('app');
@@ -100,27 +101,6 @@ const manager = createLighthouseManager(engine.scene, sites, {
 hud.setProgress(0, manager.game.total);
 hud.setRings(0, checkpoints.total);
 
-function weatherLabel(sample: WeatherSample): string {
-  if (sample.hurricane > 0.15) {
-    return '飓风';
-  }
-  if (sample.precipitation === 'snow') {
-    return '雪';
-  }
-  if (sample.kind === 'fog') {
-    return '雾';
-  }
-  if (sample.precipitation === 'rain') {
-    return '雨';
-  }
-  return '晴';
-}
-
-function windDegrees(sample: WeatherSample): number {
-  // 0 = 北，90 = 东；风的去向。
-  return (Math.atan2(sample.windX, -sample.windZ) * 180) / Math.PI;
-}
-
 let elapsed = 0;
 engine.onUpdate((dt) => {
   elapsed += dt;
@@ -130,9 +110,8 @@ engine.onUpdate((dt) => {
     weatherVisuals.update(weatherSample, engine.camera.position, elapsed);
     flashLayer.set(weatherFx.update(weatherSample, dt));
     hud.setWeather(
-      weatherLabel(weatherSample),
+      formatWeatherText(weatherLabel(weatherSample), weatherSample.windSpeed),
       windDegrees(weatherSample),
-      weatherSample.windSpeed,
     );
     audio.setWeather(
       weatherSample.precipitation === 'rain'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatElapsed, windDirectionName } from './hud';
+import { formatElapsed, windArrowAngle, windDirectionName } from './hud';
 
 describe('formatElapsed', () => {
   it('格式化为 mm:ss', () => {
@@ -28,5 +28,15 @@ describe('windDirectionName', () => {
     expect(windDirectionName(-90)).toBe('西');
     expect(windDirectionName(450)).toBe('东');
     expect(windDirectionName(360)).toBe('北');
+  });
+});
+
+describe('windArrowAngle', () => {
+  it('把风向角归一化到 0–360', () => {
+    expect(windArrowAngle(0)).toBe(0);
+    expect(windArrowAngle(90)).toBe(90);
+    expect(windArrowAngle(360)).toBe(0);
+    expect(windArrowAngle(450)).toBe(90);
+    expect(windArrowAngle(-90)).toBe(270);
   });
 });

@@ -6,6 +6,11 @@ export function windDirectionName(degrees: number): string {
   return WIND_NAMES[Math.round(normalized / 45) % 8];
 }
 
+/** 风向箭头旋转角，归一化到 0–360。 */
+export function windArrowAngle(degrees: number): number {
+  return ((degrees % 360) + 360) % 360;
+}
+
 export function formatElapsed(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
   const minutes = Math.floor(total / 60);
@@ -16,7 +21,7 @@ export function formatElapsed(seconds: number): string {
 export interface Hud {
   setProgress(lit: number, total: number): void;
   setRings(passed: number, total: number): void;
-  setWeather(label: string, windDegrees: number, windSpeed: number): void;
+  setWeather(text: string, windDegrees: number): void;
   showCompletion(elapsedSeconds: number): void;
   dispose(): void;
 }
@@ -166,13 +171,12 @@ export function createHud(container: HTMLElement, options: HudOptions = {}): Hud
       lastRingsTotal = total;
       rings.textContent = `飞行环 ${passed} / ${total}`;
     },
-    setWeather(label: string, windDegrees: number, windSpeed: number): void {
-      const text = `${label} · ${windDirectionName(windDegrees)} ${Math.round(windSpeed)} m/s`;
+    setWeather(text: string, windDegrees: number): void {
       if (text !== lastWeatherText) {
         weatherText.textContent = text;
         lastWeatherText = text;
       }
-      const angle = ((windDegrees % 360) + 360) % 360;
+      const angle = windArrowAngle(windDegrees);
       if (!(Math.abs(angle - lastWindAngle) < 1)) {
         weatherArrow.style.transform = `rotate(${angle}deg)`;
         lastWindAngle = angle;
