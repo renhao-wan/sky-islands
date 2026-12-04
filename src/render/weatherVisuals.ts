@@ -61,7 +61,7 @@ void main() {
   vec3 velocity = vec3(
     uWind.x - uPlayerVelocity.x,
     -uFallSpeed - uPlayerVelocity.y,
-    uWind.z - uPlayerVelocity.z
+    uWind.y - uPlayerVelocity.z
   );
   vec3 seed = position;
   vec3 p = mod(seed * uBox + velocity * uTime, uBox) - uBox * 0.5;
@@ -94,7 +94,7 @@ void main() {
   vec3 velocity = vec3(
     uWind.x - uPlayerVelocity.x,
     -uFallSpeed - uPlayerVelocity.y,
-    uWind.z - uPlayerVelocity.z
+    uWind.y - uPlayerVelocity.z
   );
   vec3 seed = position;
   vec3 p = mod(seed * uBox + velocity * uTime, uBox) - uBox * 0.5;
