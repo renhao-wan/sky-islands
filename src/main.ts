@@ -27,7 +27,7 @@ const controller = new GliderController(
 );
 
 const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
-const sites = pickLighthouseSites(seed);
+const sites = pickLighthouseSites(seed, spawn);
 const hud = createHud(document.body);
 const audio = createAudio();
 const manager = createLighthouseManager(engine.scene, sites, {

@@ -23,7 +23,10 @@ function sectorOf(angle: number): number {
   return Math.floor(((angle + Math.PI) / (2 * Math.PI)) * SECTOR_COUNT) % SECTOR_COUNT;
 }
 
-export function collectCandidates(radiusInCells: number): Candidate[] {
+export function collectCandidates(
+  radiusInCells: number,
+  spawn: { x: number; z: number },
+): Candidate[] {
   const candidates: Candidate[] = [];
   for (let dz = -radiusInCells; dz <= radiusInCells; dz++) {
     for (let dx = -radiusInCells; dx <= radiusInCells; dx++) {
@@ -34,16 +37,16 @@ export function collectCandidates(radiusInCells: number): Candidate[] {
       if (!spec) {
         continue;
       }
-      // 距离与方位都以塔基为准：玩家看到的是塔，而不是岛中心。
+      // 距离与方位都以出生点为基准：spec 3.1 要求相对出生点筛选与分扇区。
       const position = highestPoint(spec);
-      const distance = Math.hypot(position.x, position.z);
+      const distance = Math.hypot(position.x - spawn.x, position.z - spawn.z);
       if (distance < lighthouseConfig.minDistance || distance > lighthouseConfig.maxDistance) {
         continue;
       }
       candidates.push({
         cellX: dx,
         cellZ: dz,
-        angle: Math.atan2(position.z, position.x),
+        angle: Math.atan2(position.z - spawn.z, position.x - spawn.x),
         distance,
         position,
       });
@@ -99,15 +102,18 @@ function highestPoint(spec: IslandSpec): { x: number; y: number; z: number } {
   return best;
 }
 
-export function pickLighthouseSites(seed: number): LighthouseSite[] {
+export function pickLighthouseSites(
+  seed: number,
+  spawn: { x: number; z: number },
+): LighthouseSite[] {
   const rand = mulberry32(seed);
   const target =
     lighthouseConfig.countMin +
     Math.floor(rand() * (lighthouseConfig.countMax - lighthouseConfig.countMin + 1));
 
-  let candidates = collectCandidates(lighthouseConfig.scanRadiusInCells);
+  let candidates = collectCandidates(lighthouseConfig.scanRadiusInCells, spawn);
   if (candidates.length < lighthouseConfig.countMin) {
-    candidates = collectCandidates(lighthouseConfig.fallbackScanRadiusInCells);
+    candidates = collectCandidates(lighthouseConfig.fallbackScanRadiusInCells, spawn);
   }
 
   return pickFromCandidates(candidates, rand, target)
@@ -116,5 +122,9 @@ export function pickLighthouseSites(seed: number): LighthouseSite[] {
       cellZ: candidate.cellZ,
       position: candidate.position,
     }))
-    .sort((a, b) => Math.atan2(a.position.z, a.position.x) - Math.atan2(b.position.z, b.position.x));
+    .sort(
+      (a, b) =>
+        Math.atan2(a.position.z - spawn.z, a.position.x - spawn.x) -
+        Math.atan2(b.position.z - spawn.z, b.position.x - spawn.x),
+    );
 }
