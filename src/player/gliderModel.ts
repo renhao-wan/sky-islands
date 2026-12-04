@@ -8,7 +8,9 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  SphereGeometry,
   Vector3,
+  type Material,
 } from 'three';
 
 export interface GliderModel {
@@ -179,6 +181,7 @@ export function createGliderModel(): GliderModel {
     from: ReadonlyArray<number>,
     to: ReadonlyArray<number>,
     radius: number,
+    material: Material = frameMaterial,
   ): Mesh => {
     const start = new Vector3(from[0], from[1], from[2]);
     const end = new Vector3(to[0], to[1], to[2]);
@@ -188,7 +191,7 @@ export function createGliderModel(): GliderModel {
     // 圆柱默认以原点为中心，平移后从起点沿 +y 生长。
     geometry.translate(0, length / 2, 0);
     geometries.push(geometry);
-    const mesh = new Mesh(geometry, frameMaterial);
+    const mesh = new Mesh(geometry, material);
     mesh.position.copy(start);
     mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize());
     return mesh;
@@ -218,6 +221,39 @@ export function createGliderModel(): GliderModel {
   const leftWinglet = new Mesh(leftWingletGeometry, wingMaterial);
   const rightWinglet = new Mesh(rightWingletGeometry, wingMaterial);
 
+  // 挂在 A 字架下的飞行员：第三人称能看见人影，飞行器才不只是空壳。
+  const pilotMaterial = new MeshStandardMaterial({
+    color: '#38434f',
+    flatShading: true,
+    roughness: 0.9,
+    metalness: 0,
+  });
+  const skinMaterial = new MeshStandardMaterial({
+    color: '#d8a47f',
+    flatShading: true,
+    roughness: 0.8,
+    metalness: 0,
+  });
+  const pilot = new Group();
+  pilot.name = 'glider-pilot';
+  const torsoGeometry = new BoxGeometry(0.34, 0.16, 0.95);
+  const headGeometry = new SphereGeometry(0.17, 10, 8);
+  geometries.push(torsoGeometry, headGeometry);
+  const torso = new Mesh(torsoGeometry, pilotMaterial);
+  torso.position.set(0, -1.24, 0.28);
+  const head = new Mesh(headGeometry, skinMaterial);
+  head.position.set(0, -1.2, -0.44);
+  pilot.add(
+    torso,
+    head,
+    // 双手抓着控制杆。
+    makeStrut([-0.17, -1.2, -0.08], [-0.37, -1.12, 0.14], 0.05, pilotMaterial),
+    makeStrut([0.17, -1.2, -0.08], [0.37, -1.12, 0.14], 0.05, pilotMaterial),
+    // 双腿向后并拢。
+    makeStrut([-0.1, -1.26, 0.72], [-0.12, -1.3, 1.3], 0.055, pilotMaterial),
+    makeStrut([0.1, -1.26, 0.72], [0.12, -1.3, 1.3], 0.055, pilotMaterial),
+  );
+
   thirdPerson.add(
     new Mesh(wingGeometry, wingMaterial),
     leftWinglet,
@@ -227,6 +263,7 @@ export function createGliderModel(): GliderModel {
     controlBar,
     leftStrut,
     rightStrut,
+    pilot,
   );
 
   const buildFirstPersonTips = (): void => {
@@ -262,6 +299,8 @@ export function createGliderModel(): GliderModel {
       wingMaterial.dispose();
       frameMaterial.dispose();
       firstPersonMaterial.dispose();
+      pilotMaterial.dispose();
+      skinMaterial.dispose();
       thirdPerson.clear();
       firstPerson.clear();
     },

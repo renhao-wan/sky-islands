@@ -29,6 +29,14 @@ describe('createGliderModel', () => {
     model.dispose();
   });
 
+  it('第三人称带飞行员', () => {
+    const model = createGliderModel();
+    const pilot = model.thirdPerson.getObjectByName('glider-pilot');
+    expect(pilot).toBeDefined();
+    expect(pilot?.children.length).toBeGreaterThanOrEqual(6);
+    model.dispose();
+  });
+
   it('dispose 可重复调用且不抛错', () => {
     const model = createGliderModel();
     model.dispose();

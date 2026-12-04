@@ -1,4 +1,4 @@
-import { Vector3, type PerspectiveCamera } from 'three';
+import { Euler, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { playerConfig } from '../config';
 import type { World } from '../world/World';
@@ -25,7 +25,13 @@ export class GliderController {
   private readonly forward = new Vector3();
   private readonly right = new Vector3();
   private readonly move = new Vector3();
+  private readonly baseQuaternion = new Quaternion();
+  private readonly modelOffsetQuaternion = new Quaternion();
+  private readonly modelEuler = new Euler();
   private viewMode: ViewMode = 'third';
+  private modelBank = 0;
+  private modelPitch = 0;
+  private elapsed = 0;
   private appliedRoll = 0;
   private currentFov: number;
   private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -56,6 +62,7 @@ export class GliderController {
     this.playerPosition.copy(spawn);
     this.controls.object.position.copy(spawn);
     camera.lookAt(lookTarget);
+    this.baseQuaternion.copy(camera.quaternion);
     this.updateView();
 
     window.addEventListener('keydown', this.onKeyDown);
@@ -97,7 +104,7 @@ export class GliderController {
         this.camera.fov = playerConfig.speedFov.baseFov;
         this.camera.updateProjectionMatrix();
       }
-      this.updateView();
+      this.updateView(dt);
       return;
     }
 
@@ -158,12 +165,12 @@ export class GliderController {
     const nextRoll = previousRoll + (desiredRoll - previousRoll) * frame;
     this.appliedRoll = applyCameraRoll(this.camera, previousRoll, nextRoll);
 
-    this.updateView();
+    this.updateView(dt);
   }
 
   // 物理位置始终是 playerPosition；相机只是它的观察者。
   // 第三人称把相机拉到身后上方（只取水平前向），第一人称回到玩家眼睛位置。
-  private updateView(): void {
+  private updateView(dt = 0): void {
     this.camera.getWorldDirection(this.forward);
     if (this.viewMode === 'third') {
       thirdPersonCameraPosition(
@@ -187,12 +194,34 @@ export class GliderController {
       this.camera.position.copy(this.playerPosition);
     }
 
+    // 模型姿态：基础朝向阻尼跟随相机（转弯时有惯性），
+    // 再叠加转弯侧倾、速度俯仰和极轻微的气流摆动。
+    if (dt > 0) {
+      this.elapsed += dt;
+      const sideSpeed = this.velocity.dot(this.right);
+      const targetBank =
+        Math.min(0.22, Math.max(-0.22, -sideSpeed * 0.012)) +
+        Math.sin(this.elapsed * 1.6) * 0.012;
+      const targetPitch =
+        Math.min(0.16, Math.max(-0.14, this.velocity.y * 0.003 - this.speed * 0.0006)) +
+        Math.sin(this.elapsed * 1.1 + 0.7) * 0.008;
+      const frame = dampFactor(dt, 5);
+      this.modelBank += (targetBank - this.modelBank) * frame;
+      this.modelPitch += (targetPitch - this.modelPitch) * frame;
+      this.baseQuaternion.slerp(this.camera.quaternion, dampFactor(dt, 7));
+    }
+
+    this.modelEuler.set(this.modelPitch, 0, this.modelBank, 'XYZ');
+    this.modelOffsetQuaternion.setFromEuler(this.modelEuler);
+
     const thirdPersonVisible = this.viewMode === 'third';
     this.glider.thirdPerson.visible = thirdPersonVisible;
     this.glider.firstPerson.visible = !thirdPersonVisible;
     this.glider.thirdPerson.position.copy(this.playerPosition);
     this.glider.thirdPerson.position.y += playerConfig.view.modelOffsetY;
-    this.glider.thirdPerson.quaternion.copy(this.camera.quaternion);
+    this.glider.thirdPerson.quaternion
+      .copy(this.baseQuaternion)
+      .multiply(this.modelOffsetQuaternion);
   }
 
   dispose(): void {
