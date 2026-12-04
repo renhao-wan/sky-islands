@@ -1,11 +1,12 @@
 import type { GliderController } from '../player/GliderController';
 
-export function setupStartScreen(controller: GliderController): void {
+export function setupStartScreen(controller: GliderController, onStart?: () => void): void {
   const screen = document.getElementById('start-screen');
   if (!screen) {
     throw new Error('缺少 #start-screen 遮罩');
   }
   const hint = document.getElementById('start-hint');
+  let started = false;
 
   const showLockError = (): void => {
     if (hint) {
@@ -26,6 +27,10 @@ export function setupStartScreen(controller: GliderController): void {
   controller.controls.addEventListener('lock', () => {
     clearHint();
     screen.classList.add('hidden');
+    if (!started) {
+      started = true;
+      onStart?.();
+    }
   });
   controller.controls.addEventListener('unlock', () => screen.classList.remove('hidden'));
 }
