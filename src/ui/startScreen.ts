@@ -1,6 +1,10 @@
 import type { GliderController } from '../player/GliderController';
 
-export function setupStartScreen(controller: GliderController, onStart?: () => void): void {
+export function setupStartScreen(
+  controller: GliderController,
+  onStart?: () => void,
+  shouldShowOnUnlock?: () => boolean,
+): void {
   const screen = document.getElementById('start-screen');
   if (!screen) {
     throw new Error('缺少 #start-screen 遮罩');
@@ -32,5 +36,10 @@ export function setupStartScreen(controller: GliderController, onStart?: () => v
       onStart?.();
     }
   });
-  controller.controls.addEventListener('unlock', () => screen.classList.remove('hidden'));
+  controller.controls.addEventListener('unlock', () => {
+    if (shouldShowOnUnlock && !shouldShowOnUnlock()) {
+      return;
+    }
+    screen.classList.remove('hidden');
+  });
 }

@@ -1,5 +1,9 @@
+import { createAudio } from './audio/audio';
 import { Engine } from './core/Engine';
+import { createLighthouseManager } from './lighthouse/LighthouseManager';
+import { pickLighthouseSites } from './lighthouse/placement';
 import { GliderController } from './player/GliderController';
+import { createHud } from './ui/hud';
 import { setupStartScreen } from './ui/startScreen';
 import { World } from './world/World';
 
@@ -21,10 +25,40 @@ const controller = new GliderController(
   spawn,
   lookTarget,
 );
+
+const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
+const sites = pickLighthouseSites(seed);
+const hud = createHud(document.body);
+const audio = createAudio();
+const manager = createLighthouseManager(engine.scene, sites, {
+  onIgnite: () => audio.playIgnite(),
+  onComplete: () => {
+    audio.playCompletion();
+    hud.showCompletion(manager.game.elapsed);
+    // 通关后释放鼠标，玩家才能点击「再来一局」。
+    if (document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+  },
+  setCloudDissolve: (radius) => engine.setCloudDissolve(radius),
+});
+hud.setProgress(0, manager.game.total);
+
 engine.onUpdate((dt) => {
   controller.update(dt);
   world.update(dt, controller.position);
+  manager.update(dt, controller.position);
+  hud.setProgress(manager.game.litCount, manager.game.total);
+  audio.setSpeed(controller.speed);
 });
 
-setupStartScreen(controller);
+setupStartScreen(
+  controller,
+  () => {
+    audio.unlock();
+    manager.game.start();
+  },
+  () => manager.game.phase !== 'completed',
+);
+
 engine.start();
