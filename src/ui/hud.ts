@@ -11,9 +11,14 @@ export interface Hud {
   dispose(): void;
 }
 
-export function createHud(container: HTMLElement): Hud {
+export interface HudOptions {
+  onResume?: () => void;
+}
+
+export function createHud(container: HTMLElement, options: HudOptions = {}): Hud {
   let lastLit = -1;
   let lastTotal = -1;
+  let hideTimer: ReturnType<typeof setTimeout> | null = null;
 
   const progress = document.createElement('div');
   progress.textContent = '灯塔 0 / 0';
@@ -39,7 +44,10 @@ export function createHud(container: HTMLElement): Hud {
     'inset:0',
     'z-index:30',
     'display:none',
-    'pointer-events:auto',
+    // 遮罩本身点击穿透，保证 pointer lock 恢复后仍可操作；只有卡片可交互。
+    'pointer-events:none',
+    'opacity:0',
+    'transition:opacity 0.5s ease',
     'align-items:center',
     'justify-content:center',
     'background:radial-gradient(circle at 50% 45%,rgba(24,44,66,0.35),rgba(8,14,22,0.72))',
@@ -57,6 +65,7 @@ export function createHud(container: HTMLElement): Hud {
     'background:rgba(12,20,30,0.82)',
     'color:#f5f7fa',
     'box-shadow:0 20px 60px rgba(0,0,0,0.35)',
+    'pointer-events:auto',
   ].join(';');
 
   const title = document.createElement('h2');
@@ -67,10 +76,7 @@ export function createHud(container: HTMLElement): Hud {
   subtitle.textContent = '用时 00:00';
   subtitle.style.cssText = 'margin:0;font-size:15px;letter-spacing:2px;opacity:0.82;';
 
-  const button = document.createElement('button');
-  button.textContent = '再来一局';
-  button.style.cssText = [
-    'margin-top:10px',
+  const buttonStyle = [
     'padding:10px 26px',
     'border:1px solid rgba(255,207,138,0.65)',
     'border-radius:999px',
@@ -80,9 +86,36 @@ export function createHud(container: HTMLElement): Hud {
     'letter-spacing:4px',
     'cursor:pointer',
   ].join(';');
-  button.addEventListener('click', () => location.reload());
 
-  card.append(title, subtitle, button);
+  const hideOverlay = (): void => {
+    overlay.style.opacity = '0';
+    if (hideTimer !== null) {
+      clearTimeout(hideTimer);
+    }
+    hideTimer = setTimeout(() => {
+      overlay.style.display = 'none';
+      hideTimer = null;
+    }, 500);
+  };
+
+  const resumeButton = document.createElement('button');
+  resumeButton.textContent = '继续飞行';
+  resumeButton.style.cssText = buttonStyle;
+  resumeButton.addEventListener('click', () => {
+    hideOverlay();
+    options.onResume?.();
+  });
+
+  const restartButton = document.createElement('button');
+  restartButton.textContent = '再来一局';
+  restartButton.style.cssText = buttonStyle;
+  restartButton.addEventListener('click', () => location.reload());
+
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;align-items:center;gap:12px;margin-top:10px;';
+  actions.append(resumeButton, restartButton);
+
+  card.append(title, subtitle, actions);
   overlay.appendChild(card);
   container.appendChild(overlay);
 
@@ -97,9 +130,20 @@ export function createHud(container: HTMLElement): Hud {
     },
     showCompletion(elapsedSeconds: number): void {
       subtitle.textContent = `用时 ${formatElapsed(elapsedSeconds)}`;
+      if (hideTimer !== null) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
       overlay.style.display = 'flex';
+      // 强制 reflow，确保 opacity 从 0 过渡到 1（spec 3.4 的 0.5 s 淡入）。
+      void overlay.offsetWidth;
+      overlay.style.opacity = '1';
     },
     dispose(): void {
+      if (hideTimer !== null) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
       progress.remove();
       overlay.remove();
     },

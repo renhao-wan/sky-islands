@@ -4,7 +4,7 @@ import { createLighthouseManager } from './lighthouse/LighthouseManager';
 import { pickLighthouseSites } from './lighthouse/placement';
 import { GliderController } from './player/GliderController';
 import { createHud } from './ui/hud';
-import { setupStartScreen } from './ui/startScreen';
+import { setupStartScreen, shouldShowOnUnlock } from './ui/startScreen';
 import { World } from './world/World';
 
 const app = document.getElementById('app');
@@ -28,7 +28,7 @@ const controller = new GliderController(
 
 const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
 const sites = pickLighthouseSites(seed, spawn);
-const hud = createHud(document.body);
+const hud = createHud(document.body, { onResume: () => controller.lock() });
 const audio = createAudio();
 const manager = createLighthouseManager(engine.scene, sites, {
   onIgnite: () => audio.playIgnite(),
@@ -58,7 +58,7 @@ setupStartScreen(
     audio.unlock();
     manager.game.start();
   },
-  () => manager.game.phase !== 'completed',
+  () => shouldShowOnUnlock(manager.game.phase),
 );
 
 engine.start();

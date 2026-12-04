@@ -1,4 +1,10 @@
+import type { LighthousePhase } from '../lighthouse/gameState';
 import type { GliderController } from '../player/GliderController';
+
+// 通关后玩家可能点「继续飞行」解除指针锁，此时不应再把开始遮罩弹回来。
+export function shouldShowOnUnlock(phase: LighthousePhase): boolean {
+  return phase !== 'completed';
+}
 
 export function setupStartScreen(
   controller: GliderController,
